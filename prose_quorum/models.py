@@ -12,6 +12,8 @@ import re
 import shutil
 import subprocess
 import time
+
+from prose_quorum import clipath
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent  # the checkout
@@ -274,6 +276,7 @@ def test(id, timeout=120):
 
 def _version(cmd):
     try:
+        cmd = [clipath.which(cmd[0]) or cmd[0], *cmd[1:]]
         r = subprocess.run(cmd + ["--version"], capture_output=True, text=True, timeout=15)
         out = (r.stdout or r.stderr).strip().splitlines()
         return out[0][:60] if r.returncode == 0 and out else None
@@ -282,11 +285,11 @@ def _version(cmd):
 
 
 def _sops_has(name):
-    if not SOPS_FILE.exists() or not shutil.which("sops"):
+    if not SOPS_FILE.exists() or not clipath.which("sops"):
         return False
     env = {**os.environ, "SOPS_AGE_KEY_FILE": str(Path.home() / ".config/sops/age/keys.txt")}
     try:
-        r = subprocess.run(["sops", "-d", "--extract", f'["{name}"]', str(SOPS_FILE)], capture_output=True,
+        r = subprocess.run([clipath.which("sops") or "sops", "-d", "--extract", f'["{name}"]', str(SOPS_FILE)], capture_output=True,
                            text=True, env=env, timeout=20)
     except (OSError, subprocess.TimeoutExpired):
         return False
@@ -304,19 +307,19 @@ def setup_status():
         b = spec["bin"]
         if not b:
             continue
-        path = str(ROOT / b[2:]) if b.startswith("./") else shutil.which(b)
+        path = str(ROOT / b[2:]) if b.startswith("./") else clipath.which(b)
         found = bool(path and Path(path).exists())
         tools[r] = {"found": found, "version": _version([path]) if found and r != "claude-acp" else None,
                     "install": {"claude": "curl -fsSL https://claude.ai/install.sh | bash",
                                 "claude-acp": "npm install --prefix .acp @agentclientprotocol/claude-agent-acp",
                                 "codex": "npm install -g @openai/codex", "gemini": "npm install -g @google/gemini-cli",
                                 "pi": "npm install -g @mariozechner/pi-coding-agent"}[r]}
-    tools["sops"] = {"found": bool(shutil.which("sops")), "version": None, "install": "brew install sops age"}
+    tools["sops"] = {"found": bool(clipath.which("sops")), "version": None, "install": "brew install sops age"}
     keys = {}
     codex_ok = False
     if tools["codex"]["found"]:
         try:
-            codex_ok = subprocess.run(["codex", "login", "status"], capture_output=True, timeout=15).returncode == 0
+            codex_ok = subprocess.run([clipath.which("codex") or "codex", "login", "status"], capture_output=True, timeout=15).returncode == 0
         except (OSError, subprocess.TimeoutExpired):
             pass
     keys["codex login"] = {"present": codex_ok, "how": "codex login"}

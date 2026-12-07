@@ -615,4 +615,8 @@ class Server(ThreadingHTTPServer):
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
     print(f"http://127.0.0.1:{port}/  (history in {HIST})")
+    # Started by the Mac app or launchd, this process has a bare PATH; find claude/codex/pi now, not mid-review.
+    import threading
+    from prose_quorum import clipath
+    threading.Thread(target=lambda: print("PATH +", clipath.ensure_path() or "nothing", flush=True), daemon=True).start()
     Server(("127.0.0.1", port), Handler).serve_forever()

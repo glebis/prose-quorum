@@ -624,7 +624,7 @@ def cmd_setup(a):
         v = getpass.getpass(f"       paste {k} (Enter to skip): ").strip()
         if v:
             env = {**os.environ, "SOPS_AGE_KEY_FILE": str(Path.home() / ".config/sops/age/keys.txt")}
-            r = subprocess.run(["sops", "set", str(models.SOPS_FILE), f'["{k}"]', json.dumps(v)], env=env, capture_output=True, text=True)
+            r = subprocess.run([__import__("prose_quorum.clipath", fromlist=["which"]).which("sops") or "sops", "set", str(models.SOPS_FILE), f'["{k}"]', json.dumps(v)], env=env, capture_output=True, text=True)
             print("       saved to SOPS." if r.returncode == 0 else "       sops failed: " + r.stderr.strip()[-200:])
     print("3. Test the models that are on")
     for m in models.listing():

@@ -26,10 +26,20 @@ class ACPError(RuntimeError):
     pass
 
 
+def resolve(cmd):
+    """cmd with its program as a full path, found even when this process has a bare PATH (see clipath)."""
+    from prose_quorum import clipath
+    path = clipath.which(cmd[0])
+    if not path:
+        raise ACPError(clipath.missing(os.path.basename(cmd[0])))
+    return [path, *cmd[1:]]
+
+
 def ask(cmd, prompt, cwd=None, timeout=300, on_chunk=None, log=None, env=None, auth=None, usage=None):
     """Send one prompt in a fresh session and return the agent's full reply text.
     If `usage` is a dict it is filled with what the agent reports: tokens, cost, model."""
     usage = usage if usage is not None else {}
+    cmd = resolve(cmd)
     cwd = str(cwd or tempfile.mkdtemp(prefix="lens-acp-"))  # empty dir: no repo context
     err = open(log, "a") if log else subprocess.DEVNULL
     proc = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -128,7 +138,8 @@ SOPS_FILE = Path.home() / ".claude/skills/secrets.enc.yaml"
 def secret(name):
     """Read one key from the SOPS store for the agent's environment. Never printed or saved."""
     env = {**os.environ, "SOPS_AGE_KEY_FILE": str(Path.home() / ".config/sops/age/keys.txt")}
-    r = subprocess.run(["sops", "-d", "--extract", f'["{name}"]', str(SOPS_FILE)],
+    from prose_quorum import clipath
+    r = subprocess.run([clipath.which("sops") or "sops", "-d", "--extract", f'["{name}"]', str(SOPS_FILE)],
                        capture_output=True, text=True, env=env)
     if r.returncode or not r.stdout.strip():
         raise ACPError(f"{name} not found in {SOPS_FILE.name}")
@@ -221,6 +232,7 @@ PARSERS = {"pi-json": _parse_pi, "codex-json": _parse_codex, "claude-json": _par
 def ask_print(cmd, prompt, timeout=300, on_chunk=None, log=None, env=None, output_file=None, usage=None, parse=None):
     """One prompt through a non-ACP CLI: stdin in, final answer out (from a file, a JSON event stream, or stdout)."""
     usage = usage if usage is not None else {}
+    cmd = resolve(cmd)
     with tempfile.TemporaryDirectory(prefix="lens-print-") as d:
         out_path = Path(d) / "answer.txt"
         full = cmd + ([output_file, str(out_path)] if output_file else []) + (["-"] if output_file else [])
