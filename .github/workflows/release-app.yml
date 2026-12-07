@@ -85,7 +85,13 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" app/target/dist/* --clobber
+            # A build already attached (say, a notarized one made on a Mac) wins
+            # over this one: never replace it.
+            if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -q '^Prose-'; then
+              echo "release $TAG already has a Prose build; not replacing it"
+            else
+              gh release upload "$TAG" app/target/dist/*
+            fi
           else
             gh release create "$TAG" app/target/dist/* --title "$TAG" --generate-notes
           fi
