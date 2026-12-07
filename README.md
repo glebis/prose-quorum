@@ -6,7 +6,7 @@ By [Gleb Kalinin](https://glebkalinin.com/) — Berlin-based technologist, AI ed
 
 prose-quorum is a local writing reviewer for English and Russian. It catches AI slop, translationese, jargon and flat rhythm. Several LLMs (Claude, Codex, DeepSeek, Gemini) read the same text and flag spans independently. prose-quorum then clusters what they flagged and applies a fix only when a consensus rule allows it. Everything else stays a suggestion, so the tool proposes and you decide.
 
-![The browser editor: English and Russian side by side, flagged spans highlighted, a margin map of findings](docs/screens/editor.png)
+![Highlights: flagged spans in the text, with a finding open](docs/screens/highlights.png)
 
 ## What it does
 
@@ -18,6 +18,34 @@ prose-quorum is a local writing reviewer for English and Russian. It catches AI 
 - **Agent skill** for Claude Code, Codex, Cursor and Pi.
 - **Mac app** (`app/`, Rust): a menu-bar front door with a hotkey on selected text.
 - **Cost tracking.** Every model call is logged with tokens and cost (`prose.py usage`), and clean runs have a spending cap.
+
+## Screens
+
+The browser editor works on one document at a time, in one language or two side by side.
+
+**Changes** shows every suggested rewrite inline, struck out and replaced. Arrows step through the versions when models disagree.
+
+![Changes view](docs/screens/changes.png)
+
+**Result** shows the text with the picked rewrites applied, so you read it as a reader would.
+
+![Result view](docs/screens/result.png)
+
+**Compare models** groups the findings by how many reviewers agree and lets you run a consortium from the page.
+
+![Compare models](docs/screens/agree.png)
+
+**Auto-revise** runs the panel, applies only what the consensus rule allows as one undoable batch, and compares the metrics before and after.
+
+![Auto-revise with before/after metrics](docs/screens/auto.png)
+
+**Stats** has the sentence-rhythm skyline, the mechanical tells, metrics before and after your edits, and the structural rarity score.
+
+![Stats panel](docs/screens/stats.png)
+
+**Focus** goes through the text one paragraph at a time, with every model's version of a phrase listed and keyboard shortcuts to apply, dismiss or compare against the original.
+
+![Focus mode](docs/screens/focus.png)
 
 ## Why a quorum
 
