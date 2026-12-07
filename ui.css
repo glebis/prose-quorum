@@ -1,0 +1,114 @@
+/* ui.css: tokens and controls shared by the viewer (template.html, inlined by build.py)
+   and the experiments page (experiments.html, inlined by serve.py). Change controls here, not per page.
+
+   Theme: :root[data-theme] = light | dark | auto, set before first paint from localStorage 'lens.view'.
+   Type scale (rem = 15px x text size): --t-s controls and small print, --t-m body UI, --t-l reading.
+   Radii: --r-sm tags and small marks, --r controls, --r-lg panels, --r-pill chips. */
+:root {
+  --paper: #f7f8f6; --sheet: #ffffff; --ink: #1c2330; --muted: #5d6675; --rule: #dde1e4; --faint: #eef0f1;
+  --pencil: #2c56c9; --pencil-soft: #e4ebfb;
+  --c-ai_tone: #b86e00; --t-ai_tone: #fcebc9;
+  --c-l2: #1f6fb2; --t-l2: #d7e9f8;
+  --c-translationese: #7a46b8; --t-translationese: #ebdff8;
+  --c-grammar: #c2362f; --t-grammar: #f9dad7;
+  --c-repetition: #0d7f73; --t-repetition: #cfeee9;
+  --c-structure: #6b7280; --t-structure: #e5e7ea;
+  --c-drift: #b0306f; --t-drift: #f8d9e8;
+  --c-keep: #3f8a3a; --t-keep: #dcefd9;
+  --c-jargon: #7a6f0c; --t-jargon: #f2eec2;
+  --c-terminology: #9b3d12; --t-terminology: #f7e0d3;
+  --del: #c2362f; --del-bg: #fbe3e1; --ins: #1d7a3e; --ins-bg: #dcf2e3;
+  --f-read: "Literata", Georgia, "Times New Roman", serif;
+  --f-ui: "Onest", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --t-s: 0.82rem; --t-m: 0.9rem; --t-l: 1rem;
+  --r-sm: 4px; --r: 6px; --r-lg: 10px; --r-pill: 999px;
+  --h-ctl: 28px; --h-ctl-lg: 38px;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+}
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] {
+  --paper: #14171c; --sheet: #1b1f26; --ink: #e6e8ec; --muted: #9aa3b1; --rule: #2d333d; --faint: #222730;
+  --pencil: #8aa8ff; --pencil-soft: #24304d;
+  --c-ai_tone: #f0b04a; --t-ai_tone: #4a3816; --c-l2: #74b4ec; --t-l2: #183650;
+  --c-translationese: #bb98ea; --t-translationese: #352650; --c-grammar: #f08a83; --t-grammar: #4d2321;
+  --c-repetition: #5fd1c2; --t-repetition: #143f3a; --c-structure: #a7aeb9; --t-structure: #2f343c;
+  --c-drift: #ef8dbd; --t-drift: #4b1f35; --c-keep: #8dd384; --t-keep: #1f3a1d; --c-jargon: #d9cd5c; --t-jargon: #3b3712; --c-terminology: #f0a27a; --t-terminology: #47261a;
+  --del: #f08a83; --del-bg: #4d2321; --ins: #7fd69a; --ins-bg: #18402a; --shadow: 0 1px 3px rgb(0 0 0 / 0.5); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --paper: #14171c; --sheet: #1b1f26; --ink: #e6e8ec; --muted: #9aa3b1; --rule: #2d333d; --faint: #222730;
+  --pencil: #8aa8ff; --pencil-soft: #24304d;
+  --c-ai_tone: #f0b04a; --t-ai_tone: #4a3816; --c-l2: #74b4ec; --t-l2: #183650;
+  --c-translationese: #bb98ea; --t-translationese: #352650; --c-grammar: #f08a83; --t-grammar: #4d2321;
+  --c-repetition: #5fd1c2; --t-repetition: #143f3a; --c-structure: #a7aeb9; --t-structure: #2f343c;
+  --c-drift: #ef8dbd; --t-drift: #4b1f35; --c-keep: #8dd384; --t-keep: #1f3a1d; --c-jargon: #d9cd5c; --t-jargon: #3b3712; --c-terminology: #f0a27a; --t-terminology: #47261a;
+  --del: #f08a83; --del-bg: #4d2321; --ins: #7fd69a; --ins-bg: #18402a; --shadow: 0 1px 3px rgb(0 0 0 / 0.5); color-scheme: dark }
+
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+html { font-size: calc(15px * var(--fs, 1)) }
+:where(button, input, select, textarea) { font-family: var(--f-ui) }
+h1 { font: 600 1.7rem/1.15 var(--f-ui); margin: 0; letter-spacing: -0.01em; text-wrap: balance }
+h2 { font: 600 1.15rem/1.3 var(--f-ui); color: var(--ink); margin: 0 0 12px }
+kbd { font: 0.72rem var(--f-mono); color: var(--muted); border: 1px solid var(--rule); border-radius: var(--r-sm); padding: 0 4px }
+
+/* one focus ring for everything (components may change the offset, not the ring) */
+:where(button, a, select, input, textarea, summary, mark, [tabindex], [contenteditable]):focus-visible { outline: 2px solid var(--pencil); outline-offset: 2px; border-radius: var(--r-sm) }
+
+/* buttons: .btn neutral · .btn.go accent outline · .btn.solid primary · .btn.quiet borderless · .lg for big choices */
+.btn { font: 500 var(--t-s)/1.2 var(--f-ui); min-height: var(--h-ctl); padding: 4px 10px; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  background: var(--sheet); color: var(--ink); border: 1px solid var(--rule); border-radius: var(--r); cursor: pointer; justify-self: start; white-space: nowrap }
+.btn:hover { border-color: var(--muted) }
+.btn.go { color: var(--pencil); border-color: var(--pencil) }
+.btn.go:hover { background: var(--pencil-soft) }
+.btn.solid { background: var(--pencil); color: var(--sheet); border-color: var(--pencil) }
+.btn.solid:hover { filter: brightness(1.08) }
+.btn.quiet { background: none; border-color: transparent; color: var(--muted) }
+.btn.quiet:hover { background: var(--pencil-soft); color: var(--ink) }
+.btn[aria-pressed="true"] { background: var(--pencil-soft); color: var(--ink) }
+.btn:disabled, .btn[disabled] { opacity: 0.55; cursor: default; filter: none }
+.btn.lg { font-size: var(--t-m); min-height: var(--h-ctl-lg); padding: 6px 16px }
+/* a key hint takes the button's own text colour, so it reads on a filled button as well as an outlined one */
+.btn kbd { margin-left: 2px; color: inherit; border-color: color-mix(in srgb, currentColor 40%, transparent) }
+
+/* segmented toggle: a group of exclusive buttons, the chosen one filled */
+.seg { display: inline-flex; border: 1px solid var(--rule); border-radius: var(--r); overflow: hidden; background: var(--sheet); flex: none }
+.seg button { font: 500 var(--t-s)/1.2 var(--f-ui); min-height: calc(var(--h-ctl) - 2px); padding: 4px 12px; background: var(--sheet); color: var(--ink); border: 0; border-radius: 0; cursor: pointer; white-space: nowrap }
+.seg button + button { border-left: 1px solid var(--rule) }
+.seg button:hover { background: var(--pencil-soft) }
+.seg button[aria-pressed="true"] { background: var(--pencil); color: var(--sheet) }
+.seg button:focus-visible { outline-offset: -2px; border-radius: 0 }
+
+/* fields */
+select, input[type="text"], input[type="number"], input[type="search"], textarea {
+  font: 500 var(--t-s)/1.2 var(--f-ui); min-height: var(--h-ctl); padding: 3px 8px; color: var(--ink); background: var(--sheet);
+  border: 1px solid var(--rule); border-radius: var(--r); max-width: 100% }
+textarea { font-weight: 400; line-height: 1.5; padding: 8px 10px }
+input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--pencil) }
+
+/* text buttons: actions that read as links (dotted) */
+.linkbtn { all: unset; cursor: pointer; font: 500 var(--t-s) var(--f-ui); color: var(--pencil); text-decoration: underline dotted; text-underline-offset: 3px }
+.linkbtn.muted { color: var(--muted) }
+.linkbtn:hover { text-decoration-style: solid }
+
+/* surfaces */
+.panel { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r-lg); padding: 16px 18px; min-width: 0 }
+
+/* loading: one look for anything a model or the server is working on.
+   A block says so with aria-busy="true" (screen readers announce it too) and gets a bar sliding along its top
+   edge; a busy button or status line carries .spin. Blocks keep their content readable underneath. */
+.spin { display: inline-block; flex: none; width: 0.8em; height: 0.8em; margin-right: 6px; vertical-align: -0.1em;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: ui-spin .8s linear infinite }
+.btn .spin { margin-right: 0 }
+@keyframes ui-spin { to { transform: rotate(360deg) } }
+:not(button)[aria-busy="true"] { position: relative }
+:not(button)[aria-busy="true"]::after { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px; pointer-events: none;
+  border-radius: 2px; background: linear-gradient(90deg, transparent, var(--pencil), transparent) no-repeat; background-size: 35% 100%;
+  animation: ui-loadbar 1.4s ease-in-out infinite }
+@keyframes ui-loadbar { from { background-position: -50% 0 } to { background-position: 150% 0 } }
+
+/* motion: a reader who asks for less motion gets none, transitions included */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important }
+  /* without the slide the bar would sit off to one side: show it whole and quiet instead */
+  :not(button)[aria-busy="true"]::after { background: var(--pencil); opacity: 0.45 }
+}

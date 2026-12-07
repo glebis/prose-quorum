@@ -1,0 +1,64 @@
+{
+ "file": "data/pool/ai/gemini-argon/annamieka-1.en.md",
+ "agent": "pi-deepseek-flash",
+ "answers": {
+  "purpose_primary": "explain_offer",
+  "purpose_ask_clarity": "several_explicit",
+  "purpose_stated_early": "yes",
+  "purpose_secondary": "yes",
+  "audience_specificity": "named_situations",
+  "audience_addressed": "second_person_pervasive",
+  "audience_exclusion": "no",
+  "audience_prior_knowledge": "some",
+  "flow_opening": "offer_or_pitch",
+  "flow_first_example_position": "last_third",
+  "flow_section_count": "2-3",
+  "flow_section_size_variation": "strong_variation",
+  "flow_closing": "call_to_action",
+  "flow_digressions": "yes",
+  "flow_repetition": "yes",
+  "explain_mode": "assertion",
+  "explain_definitions": "yes",
+  "explain_reasoning_shown": "a_little",
+  "explain_abstraction_ratio": "balanced",
+  "evidence_kinds": [
+   "personal_experience",
+   "credentials"
+  ],
+  "evidence_quantified": "yes",
+  "evidence_limits_admitted": "yes",
+  "evidence_density": "several",
+  "voices_other": [
+   "none"
+  ],
+  "voices_quotation": "none",
+  "voices_author_presence": "regular",
+  "voices_person": "mixed",
+  "action_cta_count": "2-3",
+  "action_cta_position": [
+   "middle",
+   "bottom"
+  ],
+  "action_steps": "no",
+  "action_prep_required": "no",
+  "action_friction": "low",
+  "comm_price_shown": "not_mentioned",
+  "comm_offer_blend": "inseparable",
+  "comm_social_proof": "no",
+  "comm_scarcity_urgency": "no",
+  "time_anchoring": "dated_events",
+  "time_references": "yes",
+  "time_update_signals": "no",
+  "format_headings": "moderate",
+  "format_lists": "substantial",
+  "format_paragraph_length": "medium",
+  "format_special_blocks": [
+   "none"
+  ],
+  "format_length": "300-700",
+  "style_register": "conversational_professional",
+  "style_sentence_rhythm": "varied",
+  "style_figurative": "little",
+  "style_hedging": "little"
+ }
+}

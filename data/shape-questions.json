@@ -1,0 +1,611 @@
+[
+ {
+  "id": "purpose_primary",
+  "dimension": "purpose",
+  "type": "choice",
+  "question": "What is the page's primary job?",
+  "options": [
+   "recruit_clients",
+   "explain_offer",
+   "build_trust",
+   "teach_something",
+   "tell_story",
+   "other"
+  ],
+  "style": false
+ },
+ {
+  "id": "purpose_ask_clarity",
+  "dimension": "purpose",
+  "type": "ordinal",
+  "question": "How explicit is the requested next step for the reader?",
+  "options": [
+   "none",
+   "implied",
+   "single_explicit",
+   "several_explicit"
+  ],
+  "style": false
+ },
+ {
+  "id": "purpose_stated_early",
+  "dimension": "purpose",
+  "type": "binary",
+  "question": "Is the page's purpose stated within the first two paragraphs?",
+  "options": [
+   "yes",
+   "no"
+  ],
+  "style": false
+ },
+ {
+  "id": "purpose_secondary",
+  "dimension": "purpose",
+  "type": "binary",
+  "question": "Does the page pursue a clear second goal besides the primary one?",
+  "options": [
+   "yes",
+   "no"
+  ],
+  "style": false
+ },
+ {
+  "id": "audience_specificity",
+  "dimension": "audience",
+  "type": "ordinal",
+  "question": "How narrowly is the intended reader defined?",
+  "options": [
+   "anyone",
+   "broad_group",
+   "specific_type",
+   "named_situations"
+  ],
+  "style": false
+ },
+ {
+  "id": "audience_addressed",
+  "dimension": "audience",
+  "type": "choice",
+  "question": "How is the reader addressed?",
+  "options": [
+   "not_addressed",
+   "second_person_occasional",
+   "second_person_pervasive",
+   "third_person_groups"
+  ],
+  "style": false
+ },
+ {
+  "id": "audience_exclusion",
+  "dimension": "audience",
+  "type": "binary",
+  "question": "Does the page say who it is NOT for?",
+  "options": [
+   "yes",
+   "no"
+  ],
+  "style": false
+ },
+ {
+  "id": "audience_prior_knowledge",
+  "dimension": "audience",
+  "type": "ordinal",
+  "question": "How much prior knowledge does the page assume?",
+  "options": [
+   "none",
+   "some",
+   "considerable"
+  ],
+  "style": false
+ },
+ {
+  "id": "flow_opening",
+  "dimension": "structure_flow",
+  "type": "choice",
+  "question": "What kind of unit opens the page?",
+  "options": [
+   "claim_or_thesis",
+   "scene_or_anecdote",
+   "question",
+   "definition_or_overview",
+   "offer_or_pitch",
+   "list"
+  ],
+  "style": false
+ },
+ {
+  "id": "flow_first_example_position",
+  "dimension": "structure_flow",
+  "type": "ordinal",
+  "question": "Where does the first concrete example (specific case, person, or situation) appear?",
+  "options": [
+   "none",
+   "first_third",
+   "middle",
+   "last_third"
+  ],
+  "style": false
+ },
+ {
+  "id": "flow_section_count",
+  "dimension": "structure_flow",
+  "type": "ordinal",
+  "question": "How many headed or clearly separated sections does the page have?",
+  "options": [
+   "0-1",
+   "2-3",
+   "4-6",
+   "7+"
+  ],
+  "style": false
+ },
+ {
+  "id": "flow_section_size_variation",
+  "dimension": "structure_flow",
+  "type": "ordinal",
+  "question": "How are sections sized relative to each other?",
+  "options": [
+   "uniform",
+   "mild_variation",
+   "strong_variation",
+   "one_dominant"
+  ],
+  "style": false
+ },
+ {
+  "id": "flow_closing",
+  "dimension": "structure_flow",
+  "type": "choice",
+  "question": "What kind of unit closes the page?",
+  "options": [
+   "call_to_action",
+   "summary",
+   "open_question",
+   "logistics_or_contact",
+   "anecdote",
+   "no_clear_close"
+  ],
+  "style": false
+ },
+ {
+  "id": "flow_digressions",
+  "dimension": "structure_flow",
+  "type": "binary",
+  "question": "Does the page contain at least one digression or aside that departs from the main line?",
+  "options": [
+   "yes",
+   "no"
+  ],
+  "style": false
+ },
+ {
+  "id": "flow_repetition",
+  "dimension": "structure_flow",
+  "type": "binary",
+  "question": "Does a later section restate or loop back to a point made earlier?",
+  "options": [
+   "yes",
+   "no"
+  ],
+  "style": false
+ },
+ {
+  "id": "explain_mode",
+  "dimension": "explanation",
+  "type": "choice",
+  "question": "What is the dominant mode of explaining things?",
+  "options": [
+   "assertion",
+   "example_led",
+   "analogy_or_metaphor",
+   "step_by_step",
+   "contrast_or_comparison"
+  ],
+  "style": false
+ },
+ {
+  "id": "explain_definitions",
+  "dimension": "explanation",
+  "type": "binary",
+  "question": "Does the page define or unpack at least one term it introduces?",
+  "options": [
+   "yes",
+   "no"
+  ],
+  "style": false
+ },
+ {
+  "id": "explain_reasoning_shown",
+  "dimension": "explanation",
+  "type": "ordinal",
+  "question": "How much of the reasoning behind claims is made visible?",
+  "options": [
+   "none",
+   "a_little",
+   "moderate",
+   "extensive"
+  ],
+  "style": false
+ },
+ {
+  "id": "explain_abstraction_ratio",
+  "dimension": "explanation",
+  "type": "ordinal",
+  "question": "What is the balance of abstract statements to concrete specifics?",
+  "options": [
+   "mostly_abstract",
+   "more_abstract",
+   "balanced",
+   "more_concrete",
+   "mostly_concrete"
+  ],
+  "style": false
+ },
+ {
+  "id": "evidence_kinds",
+  "dimension": "evidence",
+  "type": "multi",
+  "question": "Which kinds of support for claims appear?",
+  "options": [
+   "personal_experience",
+   "client_stories",
+   "numbers_or_data",
+   "named_sources_or_links",
+   "credentials",
+   "none"
+  ],
+  "style": false
+ },
+ {
+  "id": "evidence_quantified",
+  "dimension": "evidence",
+  "type": "binary",
+  "question": "Does the page give any specific numbers (durations, counts, prices, results)?",
+  "options": [
+   "yes",
+   "no"
+  ],
+  "style": false
+ },
+ {
+  "id": "evidence_limits_admitted",
+  "dimension": "evidence",
+  "type": "binary",
+  "question": "Does the page admit limits, uncertainty, or things that did not work?",
+  "options": [
+   "yes",
+   "no"
+  ],
+  "style": false
+ },
+ {
+  "id": "evidence_density",
+  "dimension": "evidence",
+  "type": "ordinal",
+  "question": "How many separate pieces of support are offered overall?",
+  "options": [
+   "none",
+   "one_or_two",
+   "several",
+   "many"
+  ],
+  "style": false
+ },
+ {
+  "id": "voices_other",
+  "dimension": "voices",
+  "type": "multi",
+  "question": "Whose voices appear besides the author?",
+  "options": [
+   "clients_or_students",
+   "experts_or_authors_cited",
+   "imagined_reader",
+   "colleagues",
+   "none"
+  ],
+  "style": false
+ },
+ {
+  "id": "voices_quotation",
+  "dimension": "voices",
+  "type": "ordinal",
+  "question": "How much direct quotation appears?",
+  "options": [
+   "none",
+   "one",
+   "a_few",
+   "many"
+  ],
+  "style": false
+ },
+ {
+  "id": "voices_author_presence",
+  "dimension": "voices",
+  "type": "ordinal",
+  "question": "How present is the author as a character in the page?",
+  "options": [
+   "absent",
+   "occasional",
+   "regular",
+   "dominant"
+  ],
+  "style": false
+ },
+ {
+  "id": "voices_person",
+  "dimension": "voices",
+  "type": "choice",
+  "question": "Which grammatical person carries the page?",
+  "options": [
+   "first_singular",
+   "first_plural",
+   "second",
+   "third",
+   "mixed"
+  ],
+  "style": false
+ },
+ {
+  "id": "action_cta_count",
+  "dimension": "actionability",
+  "type": "ordinal",
+  "question": "How many distinct calls to action appear?",
+  "options": [
+   "0",
+   "1",
+   "2-3",
+   "4+"
+  ],
+  "style": false
+ },
+ {
+  "id": "action_cta_position",
+  "dimension": "actionability",
+  "type": "multi",
+  "question": "Where do calls to action appear?",
+  "options": [
+   "top",
+   "middle",
+   "bottom",
+   "none"
+  ],
+  "style": false
+ },
+ {
+  "id": "action_steps",
+  "dimension": "actionability",
+  "type": "binary",
+  "question": "Does the page lay out a sequence of steps the reader can follow?",
+  "options": [
+   "yes",
+   "no"
+  ],
+  "style": false
+ },
+ {
+  "id": "action_prep_required",
+  "dimension": "actionability",
+  "type": "binary",
+  "question": "Does the page ask the reader to prepare something before engaging?",
+  "options": [
+   "yes",
+   "no"
+  ],
+  "style": false
+ },
+ {
+  "id": "action_friction",
+  "dimension": "actionability",
+  "type": "ordinal",
+  "question": "How much commitment does the requested action require?",
+  "options": [
+   "none",
+   "low",
+   "medium",
+   "high"
+  ],
+  "style": false
+ },
+ {
+  "id": "comm_price_shown",
+  "dimension": "commercial_integration",
+  "type": "choice",
+  "question": "How is price or cost handled?",
+  "options": [
+   "not_mentioned",
+   "hinted",
+   "stated_plainly",
+   "tiers_or_table"
+  ],
+  "style": false
+ },
+ {
+  "id": "comm_offer_blend",
+  "dimension": "commercial_integration",
+  "type": "ordinal",
+  "question": "How is the offer interwoven with the content?",
+  "options": [
+   "no_offer",
+   "separate_section_only",
+   "woven_in_places",
+   "inseparable"
+  ],
+  "style": false
+ },
+ {
+  "id": "comm_social_proof",
+  "dimension": "commercial_integration",
+  "type": "binary",
+  "question": "Is there testimonial-style social proof (praise from others)?",
+  "options": [
+   "yes",
+   "no"
+  ],
+  "style": false
+ },
+ {
+  "id": "comm_scarcity_urgency",
+  "dimension": "commercial_integration",
+  "type": "binary",
+  "question": "Does the page use scarcity or urgency cues?",
+  "options": [
+   "yes",
+   "no"
+  ],
+  "style": false
+ },
+ {
+  "id": "time_anchoring",
+  "dimension": "timeliness",
+  "type": "choice",
+  "question": "How is the page anchored in time?",
+  "options": [
+   "timeless",
+   "dated_events",
+   "current_trends",
+   "personal_timeline"
+  ],
+  "style": false
+ },
+ {
+  "id": "time_references",
+  "dimension": "timeliness",
+  "type": "binary",
+  "question": "Does the page reference specific dates, years, or versions?",
+  "options": [
+   "yes",
+   "no"
+  ],
+  "style": false
+ },
+ {
+  "id": "time_update_signals",
+  "dimension": "timeliness",
+  "type": "binary",
+  "question": "Does the page signal that it may change or be updated?",
+  "options": [
+   "yes",
+   "no"
+  ],
+  "style": false
+ },
+ {
+  "id": "format_headings",
+  "dimension": "page_format",
+  "type": "ordinal",
+  "question": "How prominent are headings in organising the page?",
+  "options": [
+   "none",
+   "few",
+   "moderate",
+   "dominant"
+  ],
+  "style": false
+ },
+ {
+  "id": "format_lists",
+  "dimension": "page_format",
+  "type": "ordinal",
+  "question": "How much of the page is in bullet or numbered lists?",
+  "options": [
+   "none",
+   "small",
+   "substantial",
+   "majority"
+  ],
+  "style": false
+ },
+ {
+  "id": "format_paragraph_length",
+  "dimension": "page_format",
+  "type": "ordinal",
+  "question": "What is the typical paragraph length?",
+  "options": [
+   "one_line",
+   "short",
+   "medium",
+   "long"
+  ],
+  "style": false
+ },
+ {
+  "id": "format_special_blocks",
+  "dimension": "page_format",
+  "type": "multi",
+  "question": "Which special blocks appear?",
+  "options": [
+   "faq",
+   "table",
+   "pull_quote",
+   "code_or_prompt",
+   "callout",
+   "none"
+  ],
+  "style": false
+ },
+ {
+  "id": "format_length",
+  "dimension": "page_format",
+  "type": "ordinal",
+  "question": "How long is the page?",
+  "options": [
+   "under_300_words",
+   "300-700",
+   "700-1500",
+   "over_1500"
+  ],
+  "style": false
+ },
+ {
+  "id": "style_register",
+  "dimension": "writing_style",
+  "type": "choice",
+  "question": "Which register fits best?",
+  "options": [
+   "casual",
+   "conversational_professional",
+   "formal",
+   "literary"
+  ],
+  "style": true
+ },
+ {
+  "id": "style_sentence_rhythm",
+  "dimension": "writing_style",
+  "type": "ordinal",
+  "question": "How varied is sentence length?",
+  "options": [
+   "monotone",
+   "mild",
+   "varied",
+   "very_varied"
+  ],
+  "style": true
+ },
+ {
+  "id": "style_figurative",
+  "dimension": "writing_style",
+  "type": "ordinal",
+  "question": "How much figurative language is used?",
+  "options": [
+   "none",
+   "little",
+   "some",
+   "a_lot"
+  ],
+  "style": true
+ },
+ {
+  "id": "style_hedging",
+  "dimension": "writing_style",
+  "type": "ordinal",
+  "question": "How hedged are the claims?",
+  "options": [
+   "none",
+   "little",
+   "some",
+   "a_lot"
+  ],
+  "style": true
+ }
+]

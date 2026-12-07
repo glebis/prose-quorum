@@ -1,0 +1,3 @@
+[submodule "humanizer/upstream"]
+	path = humanizer/upstream
+	url = https://github.com/smixs/humanizer-ru

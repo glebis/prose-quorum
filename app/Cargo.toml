@@ -1,0 +1,38 @@
+[package]
+name = "prose-app"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+description = "Native macOS front door for the prose-quorum editor"
+license = "MIT"
+
+[lib]
+name = "prose_app"
+path = "src/lib.rs"
+
+[[bin]]
+name = "prose"
+path = "src/main.rs"
+
+[dev-dependencies]
+serde_json = "1.0"
+
+[dependencies]
+cpui = "0.1.2"
+ureq = { version = "3.5", features = ["json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0"
+anyhow = "1.0"
+global-hotkey = "0.10"
+arboard = "3.7"
+libc = "0.2"
+tray-icon = "0.27"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", features = ["NSApplication", "NSResponder", "NSRunningApplication", "NSPasteboard", "NSPasteboardItem", "NSWorkspace", "NSEvent", "NSScreen", "NSWindow", "NSGraphics"] }
+objc2-foundation = { version = "0.3", features = ["NSURL", "NSString", "NSArray", "NSNotification", "NSData", "NSDictionary", "NSValue", "NSGeometry"] }
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = true
+panic = "abort"

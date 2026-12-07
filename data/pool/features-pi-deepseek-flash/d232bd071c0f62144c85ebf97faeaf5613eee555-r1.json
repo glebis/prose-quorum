@@ -1,0 +1,67 @@
+{
+ "file": "/var/folders/76/vjwxtdq16h1d2vc9fkkz0skw0000gn/T/tmpla76i6ro/page.en.md",
+ "agent": "pi-deepseek-flash",
+ "answers": {
+  "purpose_primary": "recruit_clients",
+  "purpose_ask_clarity": "single_explicit",
+  "purpose_stated_early": "no",
+  "purpose_secondary": "yes",
+  "audience_specificity": "named_situations",
+  "audience_addressed": "second_person_pervasive",
+  "audience_exclusion": "no",
+  "audience_prior_knowledge": "some",
+  "flow_opening": "claim_or_thesis",
+  "flow_first_example_position": "first_third",
+  "flow_section_count": "7+",
+  "flow_section_size_variation": "strong_variation",
+  "flow_closing": "anecdote",
+  "flow_digressions": "yes",
+  "flow_repetition": "yes",
+  "explain_mode": "assertion",
+  "explain_definitions": "yes",
+  "explain_reasoning_shown": "moderate",
+  "explain_abstraction_ratio": "more_concrete",
+  "evidence_kinds": [
+   "personal_experience",
+   "client_stories",
+   "numbers_or_data",
+   "named_sources_or_links",
+   "credentials"
+  ],
+  "evidence_quantified": "yes",
+  "evidence_limits_admitted": "yes",
+  "evidence_density": "many",
+  "voices_other": [
+   "clients_or_students"
+  ],
+  "voices_quotation": "a_few",
+  "voices_author_presence": "dominant",
+  "voices_person": "mixed",
+  "action_cta_count": "2-3",
+  "action_cta_position": [
+   "middle",
+   "bottom"
+  ],
+  "action_steps": "yes",
+  "action_prep_required": "no",
+  "action_friction": "low",
+  "comm_price_shown": "not_mentioned",
+  "comm_offer_blend": "woven_in_places",
+  "comm_social_proof": "yes",
+  "comm_scarcity_urgency": "no",
+  "time_anchoring": "current_trends",
+  "time_references": "no",
+  "time_update_signals": "no",
+  "format_headings": "dominant",
+  "format_lists": "small",
+  "format_paragraph_length": "short",
+  "format_special_blocks": [
+   "pull_quote"
+  ],
+  "format_length": "over_1500",
+  "style_register": "conversational_professional",
+  "style_sentence_rhythm": "varied",
+  "style_figurative": "some",
+  "style_hedging": "little"
+ }
+}

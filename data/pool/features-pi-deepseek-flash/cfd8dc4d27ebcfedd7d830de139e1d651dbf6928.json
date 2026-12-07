@@ -1,0 +1,64 @@
+{
+ "file": "data/pool/ai/claude/mentoring-4.en.md",
+ "agent": "pi-deepseek-flash",
+ "answers": {
+  "purpose_primary": "explain_offer",
+  "purpose_ask_clarity": "single_explicit",
+  "purpose_stated_early": "yes",
+  "purpose_secondary": "no",
+  "audience_specificity": "named_situations",
+  "audience_addressed": "second_person_pervasive",
+  "audience_exclusion": "no",
+  "audience_prior_knowledge": "none",
+  "flow_opening": "scene_or_anecdote",
+  "flow_first_example_position": "first_third",
+  "flow_section_count": "7+",
+  "flow_section_size_variation": "mild_variation",
+  "flow_closing": "call_to_action",
+  "flow_digressions": "no",
+  "flow_repetition": "yes",
+  "explain_mode": "assertion",
+  "explain_definitions": "no",
+  "explain_reasoning_shown": "moderate",
+  "explain_abstraction_ratio": "balanced",
+  "evidence_kinds": [
+   "personal_experience",
+   "client_stories"
+  ],
+  "evidence_quantified": "no",
+  "evidence_limits_admitted": "yes",
+  "evidence_density": "several",
+  "voices_other": [
+   "clients_or_students",
+   "imagined_reader"
+  ],
+  "voices_quotation": "a_few",
+  "voices_author_presence": "regular",
+  "voices_person": "mixed",
+  "action_cta_count": "1",
+  "action_cta_position": [
+   "bottom"
+  ],
+  "action_steps": "no",
+  "action_prep_required": "yes",
+  "action_friction": "low",
+  "comm_price_shown": "not_mentioned",
+  "comm_offer_blend": "inseparable",
+  "comm_social_proof": "no",
+  "comm_scarcity_urgency": "no",
+  "time_anchoring": "timeless",
+  "time_references": "no",
+  "time_update_signals": "no",
+  "format_headings": "dominant",
+  "format_lists": "substantial",
+  "format_paragraph_length": "short",
+  "format_special_blocks": [
+   "none"
+  ],
+  "format_length": "700-1500",
+  "style_register": "conversational_professional",
+  "style_sentence_rhythm": "varied",
+  "style_figurative": "little",
+  "style_hedging": "some"
+ }
+}

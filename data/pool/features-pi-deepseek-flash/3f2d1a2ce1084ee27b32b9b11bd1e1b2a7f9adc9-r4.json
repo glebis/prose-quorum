@@ -1,0 +1,62 @@
+{
+ "file": "/var/folders/76/vjwxtdq16h1d2vc9fkkz0skw0000gn/T/tmp8v_ahtx1/page.en.md",
+ "agent": "pi-deepseek-flash",
+ "answers": {
+  "purpose_primary": "teach_something",
+  "purpose_ask_clarity": "none",
+  "purpose_stated_early": "yes",
+  "purpose_secondary": "yes",
+  "audience_specificity": "specific_type",
+  "audience_addressed": "second_person_pervasive",
+  "audience_exclusion": "no",
+  "audience_prior_knowledge": "some",
+  "flow_opening": "definition_or_overview",
+  "flow_first_example_position": "first_third",
+  "flow_section_count": "4-6",
+  "flow_section_size_variation": "mild_variation",
+  "flow_closing": "logistics_or_contact",
+  "flow_digressions": "no",
+  "flow_repetition": "yes",
+  "explain_mode": "assertion",
+  "explain_definitions": "yes",
+  "explain_reasoning_shown": "a_little",
+  "explain_abstraction_ratio": "more_abstract",
+  "evidence_kinds": [
+   "named_sources_or_links"
+  ],
+  "evidence_quantified": "yes",
+  "evidence_limits_admitted": "yes",
+  "evidence_density": "one_or_two",
+  "voices_other": [
+   "colleagues"
+  ],
+  "voices_quotation": "none",
+  "voices_author_presence": "absent",
+  "voices_person": "second",
+  "action_cta_count": "1",
+  "action_cta_position": [
+   "bottom"
+  ],
+  "action_steps": "yes",
+  "action_prep_required": "no",
+  "action_friction": "low",
+  "comm_price_shown": "hinted",
+  "comm_offer_blend": "no_offer",
+  "comm_social_proof": "no",
+  "comm_scarcity_urgency": "no",
+  "time_anchoring": "timeless",
+  "time_references": "no",
+  "time_update_signals": "no",
+  "format_headings": "moderate",
+  "format_lists": "substantial",
+  "format_paragraph_length": "short",
+  "format_special_blocks": [
+   "none"
+  ],
+  "format_length": "300-700",
+  "style_register": "conversational_professional",
+  "style_sentence_rhythm": "varied",
+  "style_figurative": "none",
+  "style_hedging": "some"
+ }
+}

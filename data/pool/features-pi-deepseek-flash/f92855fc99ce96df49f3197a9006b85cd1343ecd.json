@@ -1,0 +1,69 @@
+{
+ "file": "data/pool/human/alexishaselberger.en.md",
+ "agent": "pi-deepseek-flash",
+ "answers": {
+  "purpose_primary": "recruit_clients",
+  "purpose_ask_clarity": "several_explicit",
+  "purpose_stated_early": "yes",
+  "purpose_secondary": "no",
+  "audience_specificity": "specific_type",
+  "audience_addressed": "second_person_pervasive",
+  "audience_exclusion": "yes",
+  "audience_prior_knowledge": "some",
+  "flow_opening": "claim_or_thesis",
+  "flow_first_example_position": "first_third",
+  "flow_section_count": "7+",
+  "flow_section_size_variation": "strong_variation",
+  "flow_closing": "call_to_action",
+  "flow_digressions": "yes",
+  "flow_repetition": "yes",
+  "explain_mode": "assertion",
+  "explain_definitions": "yes",
+  "explain_reasoning_shown": "moderate",
+  "explain_abstraction_ratio": "balanced",
+  "evidence_kinds": [
+   "personal_experience",
+   "client_stories",
+   "numbers_or_data",
+   "credentials"
+  ],
+  "evidence_quantified": "yes",
+  "evidence_limits_admitted": "yes",
+  "evidence_density": "several",
+  "voices_other": [
+   "clients_or_students",
+   "imagined_reader"
+  ],
+  "voices_quotation": "many",
+  "voices_author_presence": "regular",
+  "voices_person": "mixed",
+  "action_cta_count": "4+",
+  "action_cta_position": [
+   "top",
+   "middle",
+   "bottom"
+  ],
+  "action_steps": "yes",
+  "action_prep_required": "no",
+  "action_friction": "low",
+  "comm_price_shown": "stated_plainly",
+  "comm_offer_blend": "woven_in_places",
+  "comm_social_proof": "yes",
+  "comm_scarcity_urgency": "yes",
+  "time_anchoring": "timeless",
+  "time_references": "no",
+  "time_update_signals": "no",
+  "format_headings": "dominant",
+  "format_lists": "substantial",
+  "format_paragraph_length": "short",
+  "format_special_blocks": [
+   "faq",
+   "pull_quote"
+  ],
+  "format_length": "over_1500",
+  "style_register": "conversational_professional",
+  "style_sentence_rhythm": "varied",
+  "style_figurative": "some",
+  "style_hedging": "little"
+ }
+}

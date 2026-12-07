@@ -1,0 +1,64 @@
+{
+ "file": "data/pool/ai/claude/creativitylessons-1.en.md",
+ "agent": "claude",
+ "answers": {
+  "purpose_primary": "explain_offer",
+  "purpose_ask_clarity": "implied",
+  "purpose_stated_early": "no",
+  "purpose_secondary": "yes",
+  "audience_specificity": "broad_group",
+  "audience_addressed": "second_person_occasional",
+  "audience_exclusion": "no",
+  "audience_prior_knowledge": "none",
+  "flow_opening": "claim_or_thesis",
+  "flow_first_example_position": "none",
+  "flow_section_count": "7+",
+  "flow_section_size_variation": "strong_variation",
+  "flow_closing": "logistics_or_contact",
+  "flow_digressions": "yes",
+  "flow_repetition": "yes",
+  "explain_mode": "contrast_or_comparison",
+  "explain_definitions": "yes",
+  "explain_reasoning_shown": "a_little",
+  "explain_abstraction_ratio": "more_abstract",
+  "evidence_kinds": [
+   "credentials",
+   "personal_experience"
+  ],
+  "evidence_quantified": "yes",
+  "evidence_limits_admitted": "yes",
+  "evidence_density": "several",
+  "voices_other": [
+   "none"
+  ],
+  "voices_quotation": "none",
+  "voices_author_presence": "dominant",
+  "voices_person": "first_singular",
+  "action_cta_count": "2-3",
+  "action_cta_position": [
+   "middle",
+   "bottom"
+  ],
+  "action_steps": "no",
+  "action_prep_required": "no",
+  "action_friction": "low",
+  "comm_price_shown": "not_mentioned",
+  "comm_offer_blend": "inseparable",
+  "comm_social_proof": "no",
+  "comm_scarcity_urgency": "no",
+  "time_anchoring": "personal_timeline",
+  "time_references": "yes",
+  "time_update_signals": "no",
+  "format_headings": "dominant",
+  "format_lists": "substantial",
+  "format_paragraph_length": "short",
+  "format_special_blocks": [
+   "table"
+  ],
+  "format_length": "300-700",
+  "style_register": "conversational_professional",
+  "style_sentence_rhythm": "mild",
+  "style_figurative": "little",
+  "style_hedging": "little"
+ }
+}

@@ -1,0 +1,117 @@
+# prose-quorum
+
+**A panel of AI models reviews your writing. Only the edits enough of them agree on get applied.**
+
+By [Gleb Kalinin](https://glebkalinin.com/) — Berlin-based technologist, AI educator, solopreneur, artist. [Support this work on Ko-fi](https://ko-fi.com/kalinin).
+
+prose-quorum is a local writing reviewer for English and Russian. It catches AI slop, translationese, jargon and flat rhythm. Several LLMs (Claude, Codex, DeepSeek, Gemini) read the same text and flag spans independently. prose-quorum then clusters what they flagged and applies a fix only when a consensus rule allows it. Everything else stays a suggestion, so the tool proposes and you decide.
+
+![The browser editor: English and Russian side by side, flagged spans highlighted, a margin map of findings](docs/screens/editor.png)
+
+## What it does
+
+- **Multi-model review with a consensus rule.** Run any mix of models as reviewers. `strict` applies a fix only when at least two models propose the identical rewrite. `agreed` and `loose` go further, with the trade-offs measured below.
+- **Mechanical metrics, no model needed.** These cover sentence rhythm (burstiness), triads, intensifiers, contrast frames, transitions, dashes and repetition. A Russian linter built on [humanizer-ru](https://github.com/smixs/humanizer-ru) is included.
+- **Structural "AI shape" score.** It answers 48 questions about how a page is built (purpose, audience, flow, voices, calls to action) and places the page among human-written and AI-written reference pages with a k-nearest-neighbour rarity percentile. It also names the structural choices that are typical of AI pages and rare in human ones.
+- **Browser editor.** Open any text to see highlights, diffs, an agreement view and a focus mode. Edit inline, accept or undo every fix, and switch between EN and RU side by side.
+- **MCP server.** Any agent can send text and get back an evaluation or a cleaned version (`clean_text`, `evaluate_text`, `open_text`, model management).
+- **Agent skill** for Claude Code, Codex, Cursor and Pi.
+- **Mac app** (`app/`, Rust): a menu-bar front door with a hotkey on selected text.
+- **Cost tracking.** Every model call is logged with tokens and cost (`prose.py usage`), and clean runs have a spending cap.
+
+## Why a quorum
+
+One model asked to "make this less AI" rewrites everything and quietly changes what you meant. A pilot run on 4 texts × 8 strategies, with meaning scored 1–5 by a separate judge, showed the gap:
+
+| Strategy | Meaning kept (median) | Fixes applied per text |
+|---|---|---|
+| `strict` (≥2 models, identical rewrite) | 4.5 | 0–4 |
+| `structure` (structural edits only) | 5.0 | – |
+| `agreed` (models agree on the span) | 2.0 | 9–13 |
+| single model, loose | 2.0 | 7–12 |
+
+`strict` is the default. Details are in [`skills/prose-quorum/references/pilot.md`](skills/prose-quorum/references/pilot.md). The sample is small, so treat the table as a direction and not a benchmark.
+
+## Install
+
+You need Python 3.12+ and `numpy`. Use [uv](https://docs.astral.sh/uv/) for the MCP server and the pool fetcher. You also need at least one model CLI you're signed in to.
+
+```bash
+git clone --recursive https://github.com/glebis/prose-quorum
+cd prose-quorum
+pip install numpy          # or: uv pip install numpy
+python3 prose.py setup     # pick models, check CLIs, store API keys (hidden input)
+python3 prose.py models test claude
+```
+
+Reviewers are CLI agents defined in `agents.json`: `claude -p` (Claude Code), `codex exec`, [`pi`](https://github.com/badlogic/pi-mono) (DeepSeek and others via OpenRouter) and Gemini over ACP. Edit the list in the browser at `/models` or with `prose.py models`. Already cloned without `--recursive`? Run `git submodule update --init`.
+
+## Use it
+
+```bash
+python3 prose.py measure draft.md                       # metrics only, free
+python3 prose.py review draft.md --agents claude,pi-deepseek --rule strict
+python3 prose.py revise draft.md --from review.json -o revised.md
+python3 prose.py shape draft.md                         # structural rarity vs the pool
+python3 prose.py diagnose draft.md --suggest 2          # AI-typical structure, with drafted edits
+python3 prose.py open draft.md                          # the browser editor
+```
+
+`python3 prose.py` with no arguments prints every command.
+
+### As an MCP server
+
+`.mcp.json` registers the server for Claude Code in this folder. For other clients:
+
+```json
+{ "command": "uv", "args": ["run", "--with", "mcp>=2,<3", "python", "/path/to/prose-quorum/mcp_server.py"] }
+```
+
+### As an agent skill
+
+```bash
+npx skills add glebis/prose-quorum -g -a claude-code -a codex -a cursor -a pi -y
+```
+
+This uses the [open skills CLI](https://github.com/vercel-labs/skills) (Node 22.20+). `-g` installs for all projects. Use one `-a` per agent.
+
+## The reference pool
+
+The structural score compares your page with 28 human-written service pages (coaches, writers and consultants) and with AI rewrites of the same pages. The human pages belong to their authors, so this repo ships only their URL index (`data/pool/human/INDEX.tsv`), a hash manifest and the structural features extracted from them. Scoring works without the texts. To fetch the texts locally (for re-extraction, new rewrites or experiments):
+
+```bash
+uv run skills/pool-fetch/fetch_pool.py
+```
+
+The sample document is the author's own mentoring page (`data/mentoring.en.md`, `data/mentoring.ru.md`).
+
+## Layout
+
+| path | what |
+|---|---|
+| `prose.py` | CLI entry point |
+| `metrics.py` | mechanical measures: rhythm, triads, intensifiers, repetition |
+| `consensus.py` | consensus rules and clustering |
+| `review.py`, `acp.py` | model fan-out, prompts, parsing |
+| `shape.py`, `data/shape-questions.*` | structural questions, rarity and diagnosis |
+| `pipeline.py`, `mcp_server.py` | clean/evaluate pipeline and MCP tools |
+| `serve.py`, `template.html`, `models.html` | browser editor and model settings |
+| `templates/`, `lenses/`, `glossaries/` | review templates (de-AI, jargon) and lenses |
+| `humanizer/` | Russian linter (humanizer-ru submodule) |
+| `app/` | Mac app (Rust) |
+| `skills/` | agent skills: `prose-quorum`, `pool-fetch` |
+| `docs/brief-editor.md` | document store, editor, CLI and MCP internals |
+
+Run the tests with `python3 -m unittest discover -s tests -t .`.
+
+## Credits
+
+The structural-rarity method follows the idea in *SlopShape* (arXiv 2609.15369, Fig. 1b). The questions, the pool and the code are this project's own, and no SlopShape data is used, so the numbers aren't comparable with the paper's. The Russian rules come from [humanizer-ru](https://github.com/smixs/humanizer-ru) by Serge Shima (MIT).
+
+## Support
+
+If prose-quorum saves you some rewriting, you can [buy me a coffee on Ko-fi](https://ko-fi.com/kalinin). More of my work is at [glebkalinin.com](https://glebkalinin.com/).
+
+## License
+
+MIT, see [LICENSE](LICENSE).

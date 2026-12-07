@@ -1,0 +1,65 @@
+{
+ "file": "data/pool/ai/gemini-argon/georgieblackburn-1.en.md",
+ "agent": "pi-deepseek-flash",
+ "answers": {
+  "purpose_primary": "explain_offer",
+  "purpose_ask_clarity": "single_explicit",
+  "purpose_stated_early": "yes",
+  "purpose_secondary": "no",
+  "audience_specificity": "named_situations",
+  "audience_addressed": "second_person_pervasive",
+  "audience_exclusion": "no",
+  "audience_prior_knowledge": "none",
+  "flow_opening": "offer_or_pitch",
+  "flow_first_example_position": "first_third",
+  "flow_section_count": "4-6",
+  "flow_section_size_variation": "mild_variation",
+  "flow_closing": "call_to_action",
+  "flow_digressions": "no",
+  "flow_repetition": "yes",
+  "explain_mode": "assertion",
+  "explain_definitions": "no",
+  "explain_reasoning_shown": "a_little",
+  "explain_abstraction_ratio": "balanced",
+  "evidence_kinds": [
+   "personal_experience",
+   "client_stories",
+   "credentials"
+  ],
+  "evidence_quantified": "yes",
+  "evidence_limits_admitted": "no",
+  "evidence_density": "several",
+  "voices_other": [
+   "clients_or_students"
+  ],
+  "voices_quotation": "a_few",
+  "voices_author_presence": "regular",
+  "voices_person": "mixed",
+  "action_cta_count": "1",
+  "action_cta_position": [
+   "top",
+   "bottom"
+  ],
+  "action_steps": "no",
+  "action_prep_required": "no",
+  "action_friction": "low",
+  "comm_price_shown": "not_mentioned",
+  "comm_offer_blend": "woven_in_places",
+  "comm_social_proof": "yes",
+  "comm_scarcity_urgency": "no",
+  "time_anchoring": "timeless",
+  "time_references": "no",
+  "time_update_signals": "no",
+  "format_headings": "moderate",
+  "format_lists": "substantial",
+  "format_paragraph_length": "short",
+  "format_special_blocks": [
+   "pull_quote"
+  ],
+  "format_length": "300-700",
+  "style_register": "conversational_professional",
+  "style_sentence_rhythm": "varied",
+  "style_figurative": "little",
+  "style_hedging": "little"
+ }
+}

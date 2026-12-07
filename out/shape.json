@@ -1,0 +1,155 @@
+{
+ "k": 15,
+ "n_features": 93,
+ "n_pool": 95,
+ "groups": {
+  "human": [
+   73.68,
+   88.42,
+   40.0,
+   87.37,
+   33.68,
+   35.79,
+   76.84,
+   81.05,
+   89.47,
+   65.26,
+   94.74,
+   68.42,
+   62.11,
+   28.42,
+   75.79,
+   56.84,
+   82.11,
+   90.53,
+   69.47,
+   78.95,
+   98.95,
+   83.16,
+   66.32,
+   77.89,
+   95.79,
+   85.26,
+   96.84
+  ],
+  "claude": [
+   32.63,
+   43.16,
+   42.11,
+   63.16,
+   23.16,
+   21.05,
+   53.68,
+   92.63,
+   60.0,
+   5.26,
+   86.32,
+   67.37,
+   13.68,
+   4.21,
+   41.05,
+   38.95,
+   47.37,
+   30.53,
+   74.74,
+   34.74,
+   6.32,
+   1.05,
+   18.95,
+   27.37,
+   15.79,
+   2.11,
+   25.26,
+   71.58,
+   17.89,
+   61.05,
+   55.79,
+   57.89,
+   29.47,
+   37.89
+  ],
+  "gemini-argon": [
+   72.63,
+   26.32,
+   49.47,
+   70.53,
+   45.26,
+   22.11,
+   31.58,
+   80.0,
+   44.21,
+   7.37,
+   91.58,
+   97.89,
+   12.63,
+   36.84,
+   50.53,
+   48.42,
+   54.74,
+   58.95,
+   84.21,
+   16.84,
+   14.74,
+   11.58,
+   10.53,
+   9.47,
+   8.42,
+   3.16,
+   20.0,
+   100.0,
+   24.21,
+   93.68,
+   51.58,
+   64.21,
+   46.32,
+   52.63
+  ]
+ },
+ "targets": [
+  {
+   "file": "data/mentoring.en.md",
+   "pct": 13.68,
+   "nearest": [
+    {
+     "file": "data/pool/ai/claude/mentoring-2.en.md",
+     "group": "claude",
+     "dist": 5.361
+    },
+    {
+     "file": "data/pool/ai/gemini-argon/mentoring-3.en.md",
+     "group": "gemini-argon",
+     "dist": 6.613
+    },
+    {
+     "file": "data/pool/ai/claude/mentoring-6.en.md",
+     "group": "claude",
+     "dist": 7.608
+    },
+    {
+     "file": "data/pool/ai/gemini-argon/mentoring-6.en.md",
+     "group": "gemini-argon",
+     "dist": 7.847
+    },
+    {
+     "file": "data/pool/ai/gemini-argon/mentoring-2.en.md",
+     "group": "gemini-argon",
+     "dist": 7.904
+    }
+   ]
+  }
+ ],
+ "per_dimension": {
+  "data/mentoring.en.md": {
+   "purpose": 45.26,
+   "audience": 53.68,
+   "structure_flow": 30.53,
+   "explanation": 77.89,
+   "evidence": 53.68,
+   "voices": 60.0,
+   "actionability": 9.47,
+   "commercial_integration": 21.05,
+   "timeliness": 62.11,
+   "page_format": 29.47
+  }
+ }
+}

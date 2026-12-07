@@ -1,0 +1,66 @@
+{
+ "file": "data/pool/ai/claude/wishingwell-1.en.md",
+ "agent": "pi-deepseek",
+ "answers": {
+  "purpose_primary": "recruit_clients",
+  "purpose_ask_clarity": "single_explicit",
+  "purpose_stated_early": "no",
+  "purpose_secondary": "yes",
+  "audience_specificity": "named_situations",
+  "audience_addressed": "second_person_pervasive",
+  "audience_exclusion": "no",
+  "audience_prior_knowledge": "some",
+  "flow_opening": "claim_or_thesis",
+  "flow_first_example_position": "middle",
+  "flow_section_count": "7+",
+  "flow_section_size_variation": "strong_variation",
+  "flow_closing": "call_to_action",
+  "flow_digressions": "no",
+  "flow_repetition": "yes",
+  "explain_mode": "assertion",
+  "explain_definitions": "yes",
+  "explain_reasoning_shown": "moderate",
+  "explain_abstraction_ratio": "more_concrete",
+  "evidence_kinds": [
+   "personal_experience",
+   "client_stories",
+   "numbers_or_data",
+   "named_sources_or_links",
+   "credentials"
+  ],
+  "evidence_quantified": "yes",
+  "evidence_limits_admitted": "yes",
+  "evidence_density": "many",
+  "voices_other": [
+   "clients_or_students"
+  ],
+  "voices_quotation": "a_few",
+  "voices_author_presence": "regular",
+  "voices_person": "mixed",
+  "action_cta_count": "1",
+  "action_cta_position": [
+   "bottom"
+  ],
+  "action_steps": "yes",
+  "action_prep_required": "no",
+  "action_friction": "low",
+  "comm_price_shown": "not_mentioned",
+  "comm_offer_blend": "inseparable",
+  "comm_social_proof": "yes",
+  "comm_scarcity_urgency": "no",
+  "time_anchoring": "timeless",
+  "time_references": "no",
+  "time_update_signals": "no",
+  "format_headings": "moderate",
+  "format_lists": "substantial",
+  "format_paragraph_length": "short",
+  "format_special_blocks": [
+   "none"
+  ],
+  "format_length": "700-1500",
+  "style_register": "conversational_professional",
+  "style_sentence_rhythm": "varied",
+  "style_figurative": "little",
+  "style_hedging": "little"
+ }
+}

@@ -1,0 +1,66 @@
+{
+ "file": "data/pool/human/michelledamiani.en.md",
+ "agent": "pi-deepseek-flash",
+ "answers": {
+  "purpose_primary": "recruit_clients",
+  "purpose_ask_clarity": "several_explicit",
+  "purpose_stated_early": "yes",
+  "purpose_secondary": "yes",
+  "audience_specificity": "named_situations",
+  "audience_addressed": "second_person_pervasive",
+  "audience_exclusion": "no",
+  "audience_prior_knowledge": "some",
+  "flow_opening": "offer_or_pitch",
+  "flow_first_example_position": "first_third",
+  "flow_section_count": "4-6",
+  "flow_section_size_variation": "strong_variation",
+  "flow_closing": "no_clear_close",
+  "flow_digressions": "yes",
+  "flow_repetition": "yes",
+  "explain_mode": "assertion",
+  "explain_definitions": "yes",
+  "explain_reasoning_shown": "a_little",
+  "explain_abstraction_ratio": "balanced",
+  "evidence_kinds": [
+   "personal_experience",
+   "client_stories",
+   "credentials"
+  ],
+  "evidence_quantified": "yes",
+  "evidence_limits_admitted": "no",
+  "evidence_density": "several",
+  "voices_other": [
+   "clients_or_students"
+  ],
+  "voices_quotation": "a_few",
+  "voices_author_presence": "regular",
+  "voices_person": "mixed",
+  "action_cta_count": "4+",
+  "action_cta_position": [
+   "top",
+   "middle",
+   "bottom"
+  ],
+  "action_steps": "no",
+  "action_prep_required": "no",
+  "action_friction": "low",
+  "comm_price_shown": "not_mentioned",
+  "comm_offer_blend": "separate_section_only",
+  "comm_social_proof": "yes",
+  "comm_scarcity_urgency": "no",
+  "time_anchoring": "personal_timeline",
+  "time_references": "yes",
+  "time_update_signals": "no",
+  "format_headings": "moderate",
+  "format_lists": "none",
+  "format_paragraph_length": "short",
+  "format_special_blocks": [
+   "pull_quote"
+  ],
+  "format_length": "over_1500",
+  "style_register": "conversational_professional",
+  "style_sentence_rhythm": "varied",
+  "style_figurative": "some",
+  "style_hedging": "little"
+ }
+}

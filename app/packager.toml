@@ -1,0 +1,38 @@
+# Prose as a real macOS app: double-clickable, listed in "Open With", and able to
+# live in the menu bar. Built with:
+#
+#     cargo packager -c packager.toml --release --formats app,dmg
+#
+# The bundle identifier is what LaunchServices remembers when a person picks
+# "Open With → Prose", so it must never change between releases: a new value
+# would silently drop the association every user already set up.
+
+name = "prose"
+product-name = "Prose"
+version = "0.1.0"
+identifier = "io.cpui.prose"
+description = "Open a piece of prose in the measurement editor"
+authors = ["Gleb Kalinin"]
+publisher = "Prose"
+homepage = "https://cpui.io"
+out-dir = "target/release"
+icons = ["icons/icon.icns"]
+# Where the binary comes from: the crate has one bin, `prose`.
+binaries = [{ path = "prose", main = true }]
+
+# Markdown and plain text, as an Editor — which is what puts Prose in the
+# "Open With" menu rather than only under "Others…".
+[[file-associations]]
+name = "Markdown document"
+extensions = ["md", "markdown"]
+mime-type = "text/markdown"
+role = "editor"
+
+[[file-associations]]
+name = "Plain text document"
+extensions = ["txt"]
+mime-type = "text/plain"
+role = "editor"
+
+[macos]
+minimum-system-version = "13.0"

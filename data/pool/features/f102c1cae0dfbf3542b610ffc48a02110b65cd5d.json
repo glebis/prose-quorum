@@ -1,0 +1,64 @@
+{
+ "file": "data/pool/ai/claude/catherinewright-1.en.md",
+ "agent": "claude",
+ "answers": {
+  "purpose_primary": "recruit_clients",
+  "purpose_ask_clarity": "single_explicit",
+  "purpose_stated_early": "yes",
+  "purpose_secondary": "no",
+  "audience_specificity": "named_situations",
+  "audience_addressed": "second_person_pervasive",
+  "audience_exclusion": "no",
+  "audience_prior_knowledge": "none",
+  "flow_opening": "scene_or_anecdote",
+  "flow_first_example_position": "last_third",
+  "flow_section_count": "7+",
+  "flow_section_size_variation": "strong_variation",
+  "flow_closing": "call_to_action",
+  "flow_digressions": "no",
+  "flow_repetition": "no",
+  "explain_mode": "step_by_step",
+  "explain_definitions": "yes",
+  "explain_reasoning_shown": "a_little",
+  "explain_abstraction_ratio": "more_abstract",
+  "evidence_kinds": [
+   "personal_experience",
+   "client_stories",
+   "credentials"
+  ],
+  "evidence_quantified": "yes",
+  "evidence_limits_admitted": "no",
+  "evidence_density": "several",
+  "voices_other": [
+   "clients_or_students"
+  ],
+  "voices_quotation": "none",
+  "voices_author_presence": "regular",
+  "voices_person": "mixed",
+  "action_cta_count": "1",
+  "action_cta_position": [
+   "bottom"
+  ],
+  "action_steps": "yes",
+  "action_prep_required": "yes",
+  "action_friction": "medium",
+  "comm_price_shown": "hinted",
+  "comm_offer_blend": "inseparable",
+  "comm_social_proof": "yes",
+  "comm_scarcity_urgency": "yes",
+  "time_anchoring": "timeless",
+  "time_references": "no",
+  "time_update_signals": "no",
+  "format_headings": "moderate",
+  "format_lists": "substantial",
+  "format_paragraph_length": "short",
+  "format_special_blocks": [
+   "none"
+  ],
+  "format_length": "700-1500",
+  "style_register": "conversational_professional",
+  "style_sentence_rhythm": "mild",
+  "style_figurative": "little",
+  "style_hedging": "little"
+ }
+}

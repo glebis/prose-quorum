@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Models · prose-quorum</title>
+<script>
+(function () { let v = {}; try { v = JSON.parse(localStorage.getItem('lens.view')) || {} } catch (e) {}
+  const r = document.documentElement; r.dataset.theme = v.theme || 'light'; if (v.size) r.style.setProperty('--fs', v.size) })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Onest:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/*__UI__*/
+/* page-specific styles; shared tokens and controls live in ui.css */
+body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.5 var(--f-ui) }
+a { color: var(--pencil) }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 22px 18px 80px; display: grid; gap: 18px }
+header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
+h1 { font: 600 1.7rem/1.15 var(--f-read); letter-spacing: -.02em; margin: 0 auto 0 0 }
+h2 { font: 600 var(--t-l) var(--f-ui); margin: 0 0 10px }
+.lede { color: var(--muted); margin: 0 }
+code, .mono { font: 0.82em var(--f-mono) }
+pre { font: var(--t-s) var(--f-mono); background: var(--faint); padding: 8px 10px; border-radius: var(--r); overflow-x: auto; margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere }
+.panel { padding: 0; overflow: hidden }
+.tablewrap { overflow-x: auto }
+table { border-collapse: collapse; width: 100%; font-size: 0.88rem }
+th, td { padding: 9px 12px; border-bottom: 1px solid var(--faint); text-align: left; vertical-align: middle }
+th { font-weight: 500; color: var(--muted); white-space: nowrap; border-bottom-color: var(--rule) }
+tr.off td { color: var(--muted) }
+tr[data-id] { cursor: pointer } tr[data-id]:hover td { background: var(--faint) }
+tr.sel td { background: var(--pencil-soft) }
+.lab { font-weight: 600 } .sub { display: block; font: 0.75rem/1.4 var(--f-mono); color: var(--muted); overflow-wrap: anywhere }
+.pill { display: inline-flex; align-items: center; gap: 6px; font-size: var(--t-s); border-radius: var(--r-pill); padding: 2px 9px; white-space: nowrap }
+.pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor }
+.ok { color: var(--ins); background: var(--ins-bg) } .warn { color: var(--c-ai_tone); background: var(--t-ai_tone) }
+.bad { color: var(--del); background: var(--del-bg) } .idle { color: var(--muted); background: var(--faint) }
+.num { font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--muted) }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 18px; align-items: start }
+@media (max-width: 860px) { .grid { grid-template-columns: minmax(0, 1fr) } .hide-s { display: none } }
+form { display: grid; gap: 12px; padding: 16px 18px }
+label.f { display: grid; gap: 4px; font-size: var(--t-s); color: var(--muted) }
+input[type=text], select { font: var(--t-m) var(--f-ui); color: var(--ink); background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r); padding: 6px 9px; width: 100% }
+.seg { flex-wrap: wrap }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 12px 16px; border-bottom: 1px solid var(--rule); background: var(--faint) }
+.bar b { margin-right: auto }
+.msg { font-size: var(--t-s); color: var(--muted); padding: 10px 16px; margin: 0 }
+.err { color: var(--del) }
+.steps { display: flex; border-bottom: 1px solid var(--rule) }
+.steps button { all: unset; flex: 1; text-align: center; padding: 10px 8px; font-size: var(--t-s); color: var(--muted); border-bottom: 2px solid transparent; cursor: pointer }
+.steps button[aria-current=step] { color: var(--pencil); border-color: var(--pencil); font-weight: 600 }
+.srow { display: grid; grid-template-columns: 7.5em minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 16px; border-bottom: 1px solid var(--faint); font-size: 0.88rem }
+.srow .pill { justify-self: start }
+#setup[hidden], #editor[hidden] { display: none }
+#editor, #editor form, #editor .f { min-width: 0; max-width: 100% }
+#editor .seg { width: 100%; max-width: 100%; flex-wrap: wrap; gap: 6px }
+#editor .seg button { min-width: 0; white-space: normal }
+#editor input[type="text"], #editor textarea { max-width: 100%; min-width: 0 }
+#edErr { overflow-wrap: anywhere }
+@media (max-width: 760px) {
+  input[type="checkbox"], input[type="radio"] { width: 24px; height: 24px }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Models</h1>
+    <a class="btn quiet" href="/">Back to the editor</a>
+    <button class="btn" id="setupBtn">Run setup</button>
+    <button class="btn" id="testAll">Test all on</button>
+    <button class="btn solid" id="addBtn">Add model</button>
+  </header>
+  <p class="lede">This page edits <code>agents.json</code>. The dropdown shows models that are on. <b>Panel</b>: the models Compare models and Auto-revise use. <b>Default</b> is the model Review starts with. Agents can do the same through the MCP tools or <code>prose.py models</code>.</p>
+
+  <section class="panel" id="setup" hidden aria-label="Setup">
+    <div class="steps" role="tablist">
+      <button data-step="0">1 Tools</button><button data-step="1">2 Sign-ins and keys</button><button data-step="2">3 Test and choose</button>
+    </div>
+    <div id="stepBody"><p class="msg">Checking this machine…</p></div>
+    <div class="bar" style="border-top:1px solid var(--rule);border-bottom:0">
+      <span class="msg" style="padding:0;margin-right:auto">Keys stay in your SOPS file. This page only says whether one is there.</span>
+      <button class="btn" id="setupClose">Close</button><button class="btn solid" id="next">Next</button>
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="panel" aria-label="Model list">
+      <div class="tablewrap"><table>
+        <thead><tr><th>On</th><th>Model</th><th class="hide-s">Runs through</th><th>Status</th><th>Panel</th><th>Default</th></tr></thead>
+        <tbody id="rows"><tr><td colspan="6" class="msg">Loading…</td></tr></tbody>
+      </table></div>
+      <p class="msg" id="listMsg">Click a row to edit it. Off models stay in the file but leave the dropdown and the panel.</p>
+    </section>
+
+    <section class="panel" id="editor" hidden aria-label="Edit model">
+      <div class="bar"><b id="edTitle">Add model</b><button class="btn quiet" id="edDel" type="button">Delete</button></div>
+      <form id="edForm">
+        <div class="f" style="font-size:var(--t-s);color:var(--muted)">Runs through
+          <div class="seg" id="runner" role="group" style="margin-top:4px"></div></div>
+        <label class="f">Model id<input type="text" id="edModel" autocomplete="off" placeholder="e.g. deepseek/deepseek-flash-latest"></label>
+        <label class="f">Name in the list<input type="text" id="edLabel" autocomplete="off"></label>
+        <label class="f" id="idRow">Id (used by --agents)<input type="text" id="edId" autocomplete="off" placeholder="pi-deepseek-flash"></label>
+        <label class="f" id="cmdRow" hidden>Command (one argument per line)<textarea id="edCmd" rows="4" style="font:var(--t-s) var(--f-mono);border:1px solid var(--rule);border-radius:var(--r);padding:6px;background:var(--sheet);color:var(--ink)"></textarea></label>
+        <details><summary class="msg" style="padding:0;cursor:pointer">Command</summary><pre id="edCmdView"></pre></details>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button class="btn" type="button" id="edTest">Test</button><span id="edRes" class="num"></span>
+          <button class="btn solid" type="submit" style="margin-left:auto">Save</button>
+        </div>
+        <p class="msg err" id="edErr" style="padding:0"></p>
+      </form>
+    </section>
+  </div>
+</div>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const RUNNERS = { claude: 'Claude Code', 'claude-acp': 'Claude (ACP)', codex: 'Codex', pi: 'pi · OpenRouter', gemini: 'Gemini CLI', custom: 'Custom command' };
+let M = [], sel = null, runner = 'pi', S = null, step = 0;
+
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const j = await r.json().catch(() => ({ error: 'bad reply' }));
+  if (!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+function shortErr(err) {
+  const s = String(err || '').replace(/\s+/g, ' ').trim();
+  if (!s) return 'failed';
+  const missing = s.match(/(?:No such file or directory|ENOENT|command not found)[: ]*['"]?([^\s'"]+)['"]?/i);
+  if (missing) return `${(missing[1] || '').split('/').pop() || 'tool'} not found. Run setup.`;
+  return s.length > 60 ? s.slice(0, 57).trimEnd() + '…' : s;
+}
+function status(m) {
+  const t = m.test;
+  if (!m.enabled) return ['idle', 'off'];
+  if (!t) return ['idle', 'not tested'];
+  if (!t.ok) return ['bad', shortErr(t.error)];
+  return t.seconds > 30 ? ['warn', `slow, ${t.seconds} s`] : ['ok', `ready, ${t.seconds} s`];
+}
+function render() {
+  $('#rows').innerHTML = M.map(m => { const [c, s] = status(m);
+    const tip = m.test ? (m.test.ok ? (m.test.at || '') : (m.test.error || 'last test failed')) : '';
+    return `<tr data-id="${esc(m.id)}" class="${m.enabled ? '' : 'off'}${sel === m.id ? ' sel' : ''}">
+    <td><input type="checkbox" data-on aria-label="On" ${m.enabled ? 'checked' : ''}></td>
+    <td><span class="lab">${esc(m.label)}</span><span class="sub">${esc(m.id)}${m.model ? ' · ' + esc(m.model) : ''}</span></td>
+    <td class="hide-s">${esc(RUNNERS[m.runner] || m.runner)} · ${esc(m.billing)}</td>
+    <td><span class="pill ${c}" title="${esc(tip)}">${esc(s)}</span>${m.test && m.test.cost != null ? ` <span class="num">$${(+m.test.cost).toFixed(4)}</span>` : ''}</td>
+    <td><input type="checkbox" data-panel aria-label="In panel" ${m.panel ? 'checked' : ''} ${m.enabled ? '' : 'disabled'}></td>
+    <td><input type="radio" name="def" data-def aria-label="Default" ${m.default ? 'checked' : ''} ${m.enabled ? '' : 'disabled'}></td></tr>` }).join('');
+}
+async function load() { M = await api('/api/models'); render() }
+async function change(body) {
+  try { M = await api('/api/models', body); render(); $('#listMsg').classList.remove('err'); $('#listMsg').textContent = 'Saved. The previous agents.json was backed up.' }
+  catch (e) { $('#listMsg').classList.add('err'); $('#listMsg').textContent = e.message; render() }
+}
+$('#rows').addEventListener('change', e => {
+  const id = e.target.closest('tr').dataset.id;
+  if (e.target.matches('[data-on]')) change({ op: 'update', id, enabled: e.target.checked });
+  if (e.target.matches('[data-panel]')) change({ op: 'update', id, panel: e.target.checked });
+  if (e.target.matches('[data-def]')) change({ op: 'update', id, default: true });
+});
+$('#rows').addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (tr && !e.target.matches('input')) edit(tr.dataset.id) });
+
+function setRunner(r) {
+  runner = r;
+  $('#runner').innerHTML = Object.entries(RUNNERS).map(([k, v]) => `<button type="button" data-r="${k}" aria-pressed="${k === r}">${esc(v)}</button>`).join('');
+  $('#cmdRow').hidden = r !== 'custom'; $('#edModel').closest('label').hidden = r === 'custom';
+}
+$('#runner').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b && !sel) setRunner(b.dataset.r) });
+function edit(id) {
+  sel = id; const m = M.find(x => x.id === id);
+  $('#editor').hidden = false; $('#edErr').textContent = ''; $('#edRes').textContent = '';
+  $('#edTitle').textContent = m ? 'Edit · ' + m.label : 'Add model';
+  $('#edDel').hidden = !m; $('#idRow').hidden = !!m; $('#edTest').hidden = !m;
+  setRunner(m ? m.runner : 'pi');
+  $('#edModel').value = m ? (m.model || '').replace(/^openrouter\//, '') : '';
+  $('#edLabel').value = m ? m.label : ''; $('#edId').value = ''; $('#edCmd').value = m && m.runner === 'custom' ? m.cmd.join('\n') : '';
+  $('#edCmdView').textContent = m ? m.cmd.join(' ') : 'filled in from the runner and model id when you save';
+  if (m && m.test) showTest(m.test);
+  render();
+}
+$('#addBtn').addEventListener('click', () => edit(null));
+$('#edModel').addEventListener('input', () => {
+  if (sel) return; const v = $('#edModel').value.trim(); const short = v.split('/').pop().replace(/-latest$/, '');
+  if (!$('#edId').dataset.touched) $('#edId').value = (runner === 'claude-acp' ? 'claude-' : runner + '-') + short.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+});
+$('#edId').addEventListener('input', e => e.target.dataset.touched = 1);
+$('#edForm').addEventListener('submit', async e => {
+  e.preventDefault(); $('#edErr').textContent = '';
+  const cmd = $('#edCmd').value.split('\n').map(s => s.trim()).filter(Boolean);
+  const body = sel ? { op: 'update', id: sel, label: $('#edLabel').value.trim(), model: $('#edModel').value.trim() || undefined, cmd: runner === 'custom' ? cmd : undefined }
+    : { op: 'add', id: $('#edId').value.trim(), runner, model: $('#edModel').value.trim(), label: $('#edLabel').value.trim(), cmd: runner === 'custom' ? cmd : undefined };
+  try { M = await api('/api/models', body); const id = sel || body.id; render(); edit(id) } catch (x) { $('#edErr').textContent = x.message }
+});
+$('#edDel').addEventListener('click', async () => {
+  if ($('#edDel').dataset.armed !== sel) { $('#edDel').dataset.armed = sel; $('#edDel').textContent = 'Delete: click again'; return }
+  $('#edDel').textContent = 'Delete'; $('#edDel').dataset.armed = '';
+  await change({ op: 'remove', id: sel }); sel = null; $('#editor').hidden = true; render();
+});
+function showTest(t) { $('#edRes').innerHTML = t.ok ? `<span class="pill ok">replied in ${t.seconds} s</span>${t.cost != null ? ' $' + (+t.cost).toFixed(4) : ''}` : `<span class="pill bad" title="${esc(t.error || '')}">failed</span> ${esc(shortErr(t.error))}` }
+async function test(id) {
+  const m = M.find(x => x.id === id); if (m) { m.test = { ok: true, seconds: '…' }; }
+  try { const t = await api('/api/models/test', { id }); if (m) m.test = t; if (sel === id) showTest(t) } catch (e) { if (m) m.test = { ok: false, error: e.message } }
+  render();
+}
+$('#edTest').addEventListener('click', () => { $('#edRes').textContent = 'testing…'; test(sel) });
+$('#testAll').addEventListener('click', () => Promise.all(M.filter(m => m.enabled).map(m => test(m.id))));
+
+// ---- setup: tools, keys, test and choose ----
+const NAMES = { claude: 'Claude Code (claude -p)', 'claude-acp': 'Claude (claude-agent-acp)', codex: 'Codex CLI', pi: 'pi', gemini: 'Gemini CLI', sops: 'sops' };
+function renderStep() {
+  document.querySelectorAll('.steps button').forEach(b => b.setAttribute('aria-current', +b.dataset.step === step ? 'step' : 'false'));
+  $('#next').textContent = step === 2 ? 'Done' : 'Next';
+  if (!S) return;
+  if (step === 0) $('#stepBody').innerHTML = Object.entries(S.tools).map(([k, t]) => `<div class="srow">
+      <span class="pill ${t.found ? 'ok' : k === 'gemini' ? 'idle' : 'warn'}">${t.found ? 'found' : 'missing'}</span>
+      <span><b>${esc(NAMES[k] || k)}</b>${t.version ? `<span class="sub">${esc(t.version)}</span>` : ''}${t.found ? '' : `<pre>${esc(t.install)}</pre>`}</span><span></span></div>`).join('');
+  if (step === 1) $('#stepBody').innerHTML = Object.entries(S.keys).map(([k, t]) => `<div class="srow">
+      <span class="pill ${t.present ? 'ok' : k === 'GEMINI_API_KEY' ? 'idle' : 'warn'}">${t.present ? 'present' : 'not set'}</span>
+      <span><b>${esc(k)}</b>${t.where ? `<span class="sub">in ${esc(t.where)}</span>` : ''}${t.present ? '' : `<span class="sub">Run this in your terminal, or use <code>prose.py setup</code>:</span><pre>${esc(t.how)}</pre>`}${k === 'GEMINI_API_KEY' ? '<span class="sub">Gemini has no prepaid credit, so its models start off.</span>' : ''}</span><span></span></div>`).join('');
+  if (step === 2) { $('#stepBody').innerHTML = `<p class="msg">Test every model that is on, then tick the panel and pick the default in the table below.</p><div class="srow"><span></span><span>${M.filter(m => m.enabled).map(m => esc(m.label)).join(', ')}</span><button class="btn go" id="stepTest">Test them</button></div>`;
+    $('#stepTest').onclick = () => $('#testAll').click() }
+}
+async function openSetup() { $('#setup').hidden = false; step = 0; renderStep(); try { S = await api('/api/setup') } catch (e) { $('#stepBody').innerHTML = `<p class="msg err">${esc(e.message)}</p>` } renderStep() }
+$('#setupBtn').addEventListener('click', openSetup);
+$('#setupClose').addEventListener('click', () => $('#setup').hidden = true);
+$('#next').addEventListener('click', () => { if (step === 2) { $('#setup').hidden = true; return } step++; renderStep() });
+document.querySelector('.steps').addEventListener('click', e => { const b = e.target.closest('[data-step]'); if (b) { step = +b.dataset.step; renderStep() } });
+
+load().then(() => { if (/[?&]setup=1/.test(location.search)) openSetup(); else api('/api/setup').then(s => { if (s.first_run) openSetup() }).catch(() => {}) })
+  .catch(e => { $('#rows').innerHTML = `<tr><td colspan="6" class="msg err">${esc(e.message)}</td></tr>` });
+}
+</script>
+</body>
+</html>

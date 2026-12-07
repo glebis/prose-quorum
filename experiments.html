@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Experiments · prose-quorum</title>
+<script>
+// same theme and text size as the page viewer (its View settings), before first paint
+(function () { let v = {}; try { v = JSON.parse(localStorage.getItem('lens.view')) || {} } catch (e) {}
+  const r = document.documentElement; r.dataset.theme = v.theme || 'light'; if (v.size) r.style.setProperty('--fs', v.size) })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Onest:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/*__UI__*/
+/* page-specific styles below; shared tokens and controls live in ui.css */
+body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.5 var(--f-ui) }
+a { color: var(--pencil) }
+.wrap { max-width: 1240px; margin: 0 auto; padding: 22px 18px 80px; display: grid; gap: 18px }
+header { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center }
+h3 { font: 600 var(--t-m) var(--f-ui); margin: 0 0 6px }
+.panel { box-shadow: var(--shadow) }
+.lede { color: var(--muted); margin: 0 } .lede b { color: var(--ink) }
+code { font: 0.85em var(--f-mono); background: var(--faint); padding: 1px 5px; border-radius: var(--r-sm) }
+pre { font: var(--t-s) var(--f-mono); background: var(--faint); padding: 10px 12px; border-radius: var(--r); overflow-x: auto }
+/* matrix */
+.tablewrap { overflow-x: auto }
+table { border-collapse: collapse; width: 100%; font-size: 0.86rem }
+th, td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top }
+th { font-weight: 500; color: var(--muted); white-space: nowrap }
+th button { all: unset; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; min-height: var(--h-ctl) }
+td.arm { min-width: 12em }
+td.n { font: var(--t-s) var(--f-mono); font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right }
+td.sig-good { background: var(--ins-bg); color: var(--ins) } td.sig-bad { background: var(--del-bg); color: var(--del) }
+.ci { display: block; margin-top: 4px }
+.ci svg { display: block; margin-left: auto }
+.note { color: var(--muted); font-size: var(--t-s); margin: 10px 0 0 }
+/* text view */
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px }
+.col { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r-lg); padding: 14px 16px; display: grid; gap: 8px; align-content: start }
+.col .page { font: 0.95rem/1.6 var(--f-read); white-space: pre-wrap; max-height: 70vh; overflow-y: auto }
+.col .page del { color: var(--del); background: var(--del-bg) } .col .page ins { color: var(--ins); background: var(--ins-bg); text-decoration: none }
+.facts { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.8rem; color: var(--muted) }
+.facts b { color: var(--ink); font: 500 0.8rem var(--f-mono) }
+.lost { font-size: var(--t-s); color: var(--muted); margin: 0; padding-left: 18px }
+/* judge */
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 14px }
+@media (max-width: 760px) { .pair { grid-template-columns: 1fr } }
+.pick { display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
+.reveal { font-size: var(--t-m) }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Experiments</h1>
+    <select id="exp" aria-label="Experiment"></select>
+    <div class="seg" id="views" role="group" aria-label="View">
+      <button type="button" data-view="matrix">Compare arms</button>
+      <button type="button" data-view="text">One text</button>
+      <button type="button" data-view="judge">Blind judging</button>
+    </div>
+    <a href="/">Back to the page viewer</a>
+  </header>
+  <main id="main"></main>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const S = { list: [], sum: null, texts: {}, view: 'matrix', exp: null, text: null, a: null, b: null, sort: null, dir: 1 };
+const get = async u => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json() };
+const fmt = (k, v) => v === null || v === undefined ? '' : k.startsWith('cost') ? '$' + v.toFixed(3) : k === 'length' ? v.toFixed(2) + '×' : Math.abs(v) >= 10 ? v.toFixed(1) : v.toFixed(3).replace(/\.?0+$/, '') || '0';
+
+// ---------- URL state: every place has a URL
+function readURL() {
+  const q = new URLSearchParams(location.search);
+  S.view = q.get('view') || 'matrix'; S.exp = q.get('exp'); S.text = q.get('text'); S.a = q.get('a'); S.b = q.get('b');
+  S.sort = q.get('sort'); S.dir = q.get('dir') === '-1' ? -1 : 1;
+}
+function writeURL(push) {
+  const q = new URLSearchParams();
+  for (const k of ['exp', 'view', 'text', 'a', 'b', 'sort']) if (S[k]) q.set(k, S[k]);
+  if (S.sort && S.dir === -1) q.set('dir', '-1');
+  history[push ? 'pushState' : 'replaceState'](null, '', '?' + q);
+}
+addEventListener('popstate', () => { readURL(); load() });
+
+async function boot() {
+  readURL();
+  S.list = await get('/api/experiments');
+  if (!S.list.length) {
+    $('#main').innerHTML = `<div class="panel"><h2>No experiments yet</h2><p class="lede">Create and run the pilot (4 texts × 8 arms):</p>
+      <pre>python3 experiment.py new pilot --texts 4\npython3 experiment.py run pilot</pre><p class="note">The page viewer and the CLI keep working without one.</p></div>`;
+    return;
+  }
+  S.exp = S.exp && S.list.some(e => e.name === S.exp) ? S.exp : S.list[S.list.length - 1].name;
+  $('#exp').innerHTML = S.list.map(e => `<option value="${esc(e.name)}"${e.name === S.exp ? ' selected' : ''}>${esc(e.name)} · ${e.cells}/${e.texts * e.arms} cells</option>`).join('');
+  load();
+}
+async function load() {
+  S.sum = await get('/api/experiment?name=' + encodeURIComponent(S.exp));
+  document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === S.view));
+  writeURL(false);
+  if (S.view === 'text') return renderText();
+  if (S.view === 'judge') return renderJudge();
+  renderMatrix();
+}
+
+// ---------- 1. arms x outcomes
+function ciSVG(v, k, all) {   // the 90% interval on a shared scale per column, with the no-change line
+  const ref = k === 'length' ? 1 : k === 'meaning' ? 5 : 0;
+  const xs = all.flatMap(r => r[k] ? [r[k].lo, r[k].hi] : []).concat(ref);
+  const lo = Math.min(...xs), hi = Math.max(...xs), W = 90, x = t => hi === lo ? W / 2 : 4 + (W - 8) * (t - lo) / (hi - lo);
+  return `<svg width="${W}" height="10" viewBox="0 0 ${W} 10" aria-hidden="true"><line x1="${x(ref)}" x2="${x(ref)}" y1="0" y2="10" style="stroke:var(--muted)" stroke-dasharray="2 2"/>
+    <line x1="${x(v.lo)}" x2="${Math.max(x(v.hi), x(v.lo) + 1)}" y1="5" y2="5" style="stroke:currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="${x(v.median)}" cy="5" r="3" style="fill:currentColor"/></svg>`;
+}
+function headline(sum) {
+  const rows = sum.rows.filter(r => r.d_human && r.arm !== 'control');
+  if (!rows.length) return 'No results yet.';
+  const best = [...rows].sort((a, b) => a.d_human.median - b.d_human.median)[0];
+  const n = best.n, sigs = rows.filter(r => r.d_human.sig === 'good');
+  const ctl = sum.rows.find(r => r.arm === 'control' && r.d_human);
+  const noise = ctl ? ` Re-scoring an unchanged text moves the distance by ${fmt('d_human', ctl.d_human.lo)} to ${fmt('d_human', ctl.d_human.hi)}, so smaller changes are noise.` : '';
+  return sigs.length
+    ? `<b>${esc(sigs.map(r => r.label).join(', '))}</b> moved texts measurably closer to their human originals.${noise}`
+    : `<b>No arm moved texts measurably closer to their human originals yet</b> (${n} text${n === 1 ? '' : 's'} per arm). Closest so far: ${esc(best.label)}, median ${fmt('d_human', best.d_human.median)}.${noise}`;
+}
+function renderMatrix() {
+  const sum = S.sum, O = sum.outcomes;
+  let rows = [...sum.rows];
+  if (S.sort) rows.sort((a, b) => S.sort === 'arm' ? S.dir * a.label.localeCompare(b.label)
+    : S.sort === 'win' ? S.dir * (((a.win_rate || {}).rate ?? -1) - ((b.win_rate || {}).rate ?? -1))
+    : S.dir * (((a[S.sort] || {}).median ?? Infinity) - ((b[S.sort] || {}).median ?? Infinity)));
+  const th = (k, label) => `<th aria-sort="${S.sort === k ? (S.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${k}">${esc(label)} ${S.sort === k ? (S.dir > 0 ? '▲' : '▼') : ''}</button></th>`;
+  const hw = sum.human_win_rate;
+  $('#main').innerHTML = `<div class="panel">
+    <h2>${sum.cells < sum.expected ? `${sum.cells} of ${sum.expected} cells done · ` : ''}${headline(sum)}</h2>
+    <p class="lede">${sum.spec.texts.length} AI-written pages from the pool, each run through ${sum.spec.arms.length} arms. Every cell: median change across texts, 90% bootstrap interval, dashed line = no change. Tinted only when the interval excludes no change.</p>
+    <div class="tablewrap"><table><thead><tr>${th('arm', 'Arm')}<th class="n">texts</th>${O.map(o => th(o.key, o.label)).join('')}${th('win', 'Your picks')}</tr></thead><tbody>
+    ${rows.map(r => `<tr><td class="arm"><button type="button" class="linkbtn" data-arm="${esc(r.arm)}" title="See this arm's output text by text">${esc(r.label)}</button>${r.failed ? `<br><small>${r.failed} failed</small>` : ''}</td><td class="n">${r.n}</td>
+      ${O.map(o => { const v = r[o.key]; if (!v) return '<td></td>';
+        const per = v.values.map(x => fmt(o.key, x)).join(', ');
+        return `<td class="n ${v.sig ? 'sig-' + v.sig : ''}" title="Per text: ${esc(per)}${v.sum !== null && v.sum !== undefined ? ' · total ' + fmt(o.key, v.sum) : ''}">${fmt(o.key, v.median)}<span class="ci">${ciSVG(v, o.key, sum.rows)}</span></td>` }).join('')}
+      <td class="n">${r.win_rate ? `${Math.round(r.win_rate.rate * 100)}% <small>of ${r.win_rate.n}</small>` : '<small>not judged</small>'}</td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="note">Distance to human: structural distance to the page's human original, after minus before; lower = closer. Rarity: higher = rarer, more like human pages. Meaning: a judge model's 1–5 (5 = nothing lost or invented). ${hw ? `The human originals won ${Math.round(hw.rate * 100)}% of the ${hw.n} blind pairs they appeared in.` : 'Blind judging also mixes in the human originals, as a check on your own eye.'}</p></div>`;
+}
+
+// ---------- 2. one text, arms side by side
+function tokens(s) { return s.match(/[\p{L}\p{N}’'-]+|\s+|[^\s\p{L}\p{N}]/gu) || [] }
+function wordDiff(a, b) {
+  const x = tokens(a), y = tokens(b), n = x.length, m = y.length;
+  if (n * m > 6e6) return esc(b);   // too long to diff in the browser: show plain
+  const L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = x[i] === y[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+  let i = 0, j = 0, out = '', buf = { t: null, s: '' };
+  const push = (t, s) => { out += t ? `<${t}>${esc(s)}</${t}>` : esc(s) };
+  const emit = (t, s) => { if (buf.t === t) buf.s += s; else { if (buf.s) push(buf.t, buf.s); buf = { t, s } } };
+  while (i < n && j < m) { if (x[i] === y[j]) { emit(null, x[i]); i++; j++ } else if (L[i + 1][j] >= L[i][j + 1]) emit('del', x[i++]); else emit('ins', y[j++]) }
+  while (i < n) emit('del', x[i++]); while (j < m) emit('ins', y[j++]); if (buf.s) push(buf.t, buf.s);
+  return out;
+}
+async function renderText() {
+  const texts = S.sum.spec.texts.map(t => t.split('/').slice(-2).join('--').replace(/\.en\.md$/, ''));
+  S.text = texts.includes(S.text) ? S.text : texts[0];
+  const T = S.texts[S.text] || (S.texts[S.text] = await get(`/api/experiment?name=${encodeURIComponent(S.exp)}&text=${encodeURIComponent(S.text)}`));
+  const arms = Object.keys(T.arms);
+  if (!arms.length) { $('#main').innerHTML = `<div class="panel"><h2>This text has no finished arms yet</h2><pre>python3 experiment.py run ${esc(S.exp)}</pre></div>`; return }
+  S.a = arms.includes(S.a) ? S.a : arms.includes('agreed') ? 'agreed' : arms[0];
+  S.b = arms.includes(S.b) ? S.b : arms.includes('naive') ? 'naive' : arms[1] || arms[0];
+  writeURL(false);
+  const opt = sel => arms.map(a => `<option value="${esc(a)}"${a === sel ? ' selected' : ''}>${esc(T.labels[a])}</option>`).join('');
+  const armCol = (id, which) => {
+    const c = T.arms[id];
+    if (!c.ok) return `<div class="col"><select data-pick="${which}" aria-label="Arm">${opt(id)}</select><p>This arm failed: ${esc(c.error)}</p></div>`;
+    const steps = (c.steps || []).map(s => s.op === 'review' ? `${s.applied} fixes (${s.rule})` : s.op === 'structure' ? `${s.flags.length} structural edits` : 'one-shot rewrite').join(' → ') || 'unchanged';
+    return `<div class="col"><select data-pick="${which}" aria-label="Arm">${opt(id)}</select>
+      <div class="facts"><span>${esc(steps)}</span><span>distance to human <b>${fmt('d_human', c.d_human)}</b></span><span>rarity <b>${c.rarity_before}→${c.rarity_after}</b></span>
+        <span>meaning <b>${c.meaning}/5</b></span><span>length <b>${fmt('length', c.length)}</b></span><span>cost <b>$${(c.cost_spent + c.cost_equiv).toFixed(3)}</b></span></div>
+      ${c.lost.length || c.added.length ? `<ul class="lost">${c.lost.map(x => `<li>Lost: ${esc(x)}</li>`).join('')}${c.added.map(x => `<li>Added: ${esc(x)}</li>`).join('')}</ul>` : ''}
+      <div class="page">${wordDiff(T.original, c.after)}</div></div>`;
+  };
+  $('#main').innerHTML = `<div class="panel"><h2>${esc(T.source.split('/').pop())}: how each arm changed this page</h2>
+      <p class="lede">Red is removed from the AI-written page, green is added. The human original is the page it was rewritten from.</p>
+      <p><select id="textsel" aria-label="Text">${texts.map(t => `<option${t === S.text ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></p></div>
+    <div class="cols"><div class="col"><h3>Human original</h3><div class="page">${esc(T.human)}</div></div>${armCol(S.a, 'a')}${armCol(S.b, 'b')}</div>`;
+}
+
+// ---------- 3. blind judging: two versions of one text, random order
+let J = null;
+async function renderJudge() {
+  const texts = S.sum.spec.texts.map(t => t.split('/').slice(-2).join('--').replace(/\.en\.md$/, ''));
+  const tid = texts[Math.floor(Math.random() * texts.length)];
+  const T = S.texts[tid] || (S.texts[tid] = await get(`/api/experiment?name=${encodeURIComponent(S.exp)}&text=${encodeURIComponent(tid)}`));
+  const pool = Object.entries(T.arms).filter(([, c]) => c.ok).map(([id, c]) => ({ id, text: c.after })).concat([{ id: 'human', text: T.human }]);
+  if (pool.length < 2) { $('#main').innerHTML = `<div class="panel"><h2>Not enough finished arms to judge yet</h2><pre>python3 experiment.py run ${esc(S.exp)}</pre></div>`; return }
+  const shuffled = pool.sort(() => Math.random() - 0.5).slice(0, 2);
+  J = { text: tid, a: shuffled[0], b: shuffled[1], done: false, labels: { ...T.labels, human: 'Human original' } };
+  $('#main').innerHTML = `<div class="panel"><h2>Which version reads more like a person wrote it?</h2>
+      <p class="lede">Both are versions of the same page. Sources are hidden until you pick. Keys: <kbd>1</kbd> left, <kbd>2</kbd> right, <kbd>3</kbd> can't tell.</p></div>
+    <div class="pair"><div class="col"><h3>Left</h3><div class="page">${esc(J.a.text)}</div></div><div class="col"><h3>Right</h3><div class="page">${esc(J.b.text)}</div></div></div>
+    <div class="panel pick"><button type="button" class="btn solid lg" data-win="a">Left reads more human</button><button type="button" class="btn solid lg" data-win="b">Right reads more human</button>
+      <button type="button" class="btn lg" data-win="tie">Can't tell</button><span class="reveal" id="reveal" aria-live="polite"></span></div>`;
+}
+async function judge(w) {
+  if (!J || J.done) return;
+  J.done = true;
+  await fetch('/api/judgment', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: S.exp, text: J.text, a: J.a.id, b: J.b.id, winner: w, criterion: 'reads-human' }) });
+  $('#reveal').innerHTML = `Left: <b>${esc(J.labels[J.a.id])}</b> · Right: <b>${esc(J.labels[J.b.id])}</b> · <button type="button" class="btn go" data-next>Next pair</button>`;
+  document.querySelector('[data-next]').focus();
+}
+
+document.addEventListener('click', e => {
+  const t = e.target;
+  const v = t.closest('[data-view]'); if (v) { S.view = v.dataset.view; writeURL(true); load(); return }
+  const so = t.closest('[data-sort]'); if (so) { const k = so.dataset.sort; S.dir = S.sort === k ? -S.dir : 1; S.sort = k; writeURL(false); renderMatrix(); return }
+  const ar = t.closest('[data-arm]'); if (ar) { S.view = 'text'; S.a = ar.dataset.arm; writeURL(true); load(); return }
+  const w = t.closest('[data-win]'); if (w) { judge(w.dataset.win); return }
+  if (t.closest('[data-next]')) { S.sum && load(); return }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'exp') { S.exp = e.target.value; S.texts = {}; writeURL(true); load() }
+  if (e.target.id === 'textsel') { S.text = e.target.value; writeURL(true); renderText() }
+  if (e.target.dataset.pick) { S[e.target.dataset.pick] = e.target.value; writeURL(false); renderText() }
+});
+document.addEventListener('keydown', e => {
+  if (S.view !== 'judge' || e.target.matches('input, select, textarea')) return;
+  if (J && !J.done && ['1', '2', '3'].includes(e.key)) judge({ 1: 'a', 2: 'b', 3: 'tie' }[e.key]);
+  else if (J && J.done && (e.key === 'Enter' || e.key === ' ') && !e.target.closest('button')) { e.preventDefault(); load() }
+});
+boot().catch(e => { $('#main').innerHTML = `<div class="panel"><h2>Could not load experiments</h2><p>${esc(e.message)}</p><p class="note">Is <code>python3 serve.py</code> running?</p></div>` });
+</script>
+</body>
+</html>

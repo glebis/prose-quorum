@@ -1,0 +1,121 @@
+{
+  "claude": {
+    "mode": "print",
+    "cmd": [
+      "claude",
+      "-p",
+      "--output-format",
+      "json",
+      "--tools=",
+      "--strict-mcp-config",
+      "--no-session-persistence",
+      "--disable-slash-commands",
+      "--setting-sources="
+    ],
+    "billing": "subscription",
+    "parse": "claude-json",
+    "label": "Claude"
+  },
+  "gemini-argon": {
+    "label": "Gemini 4 Argon",
+    "cmd": [
+      "gemini",
+      "--acp",
+      "-m",
+      "gemini-4-argon"
+    ],
+    "auth": "gemini-api-key",
+    "secrets": [
+      "GEMINI_API_KEY"
+    ],
+    "billing": "api",
+    "model": "gemini-4-argon"
+  },
+  "pi-deepseek": {
+    "label": "DeepSeek V4 Pro (pi)",
+    "mode": "print",
+    "cmd": [
+      "pi",
+      "-p",
+      "--no-session",
+      "--no-tools",
+      "--no-extensions",
+      "--mode",
+      "json",
+      "--model",
+      "openrouter/~deepseek/deepseek-pro-latest"
+    ],
+    "billing": "api",
+    "parse": "pi-json"
+  },
+  "codex-sol": {
+    "label": "Codex Sol",
+    "mode": "print",
+    "output_file": "-o",
+    "cmd": [
+      "codex",
+      "exec",
+      "--skip-git-repo-check",
+      "--ephemeral",
+      "-s",
+      "read-only",
+      "-m",
+      "gpt-6.2-sol",
+      "--json"
+    ],
+    "billing": "subscription",
+    "model": "gpt-6.2-sol",
+    "parse": "codex-json"
+  },
+  "codex-astra": {
+    "label": "Codex Astra",
+    "mode": "print",
+    "output_file": "-o",
+    "cmd": [
+      "codex",
+      "exec",
+      "--skip-git-repo-check",
+      "--ephemeral",
+      "-s",
+      "read-only",
+      "-m",
+      "gpt-6.2-astra",
+      "--json"
+    ],
+    "billing": "subscription",
+    "model": "gpt-6.2-astra",
+    "parse": "codex-json"
+  },
+  "gemini-neon": {
+    "label": "Gemini 4 Neon",
+    "cmd": [
+      "gemini",
+      "--acp",
+      "-m",
+      "gemini-4-neon"
+    ],
+    "auth": "gemini-api-key",
+    "secrets": [
+      "GEMINI_API_KEY"
+    ],
+    "billing": "api",
+    "model": "gemini-4-neon"
+  },
+  "pi-deepseek-flash": {
+    "label": "DeepSeek Flash (pi)",
+    "mode": "print",
+    "cmd": [
+      "pi",
+      "-p",
+      "--no-session",
+      "--no-tools",
+      "--no-extensions",
+      "--mode",
+      "json",
+      "--model",
+      "openrouter/~deepseek/deepseek-flash-latest"
+    ],
+    "billing": "api",
+    "parse": "pi-json"
+  }
+}

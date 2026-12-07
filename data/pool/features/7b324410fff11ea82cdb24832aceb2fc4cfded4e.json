@@ -1,0 +1,63 @@
+{
+ "file": "data/pool/human/zilvold.en.md",
+ "agent": "claude",
+ "answers": {
+  "purpose_primary": "build_trust",
+  "purpose_ask_clarity": "implied",
+  "purpose_stated_early": "yes",
+  "purpose_secondary": "yes",
+  "audience_specificity": "specific_type",
+  "audience_addressed": "third_person_groups",
+  "audience_exclusion": "no",
+  "audience_prior_knowledge": "none",
+  "flow_opening": "claim_or_thesis",
+  "flow_first_example_position": "none",
+  "flow_section_count": "4-6",
+  "flow_section_size_variation": "one_dominant",
+  "flow_closing": "call_to_action",
+  "flow_digressions": "yes",
+  "flow_repetition": "yes",
+  "explain_mode": "assertion",
+  "explain_definitions": "yes",
+  "explain_reasoning_shown": "a_little",
+  "explain_abstraction_ratio": "more_abstract",
+  "evidence_kinds": [
+   "personal_experience",
+   "credentials"
+  ],
+  "evidence_quantified": "yes",
+  "evidence_limits_admitted": "no",
+  "evidence_density": "several",
+  "voices_other": [
+   "none"
+  ],
+  "voices_quotation": "none",
+  "voices_author_presence": "dominant",
+  "voices_person": "first_singular",
+  "action_cta_count": "2-3",
+  "action_cta_position": [
+   "bottom"
+  ],
+  "action_steps": "no",
+  "action_prep_required": "no",
+  "action_friction": "low",
+  "comm_price_shown": "not_mentioned",
+  "comm_offer_blend": "woven_in_places",
+  "comm_social_proof": "no",
+  "comm_scarcity_urgency": "no",
+  "time_anchoring": "personal_timeline",
+  "time_references": "yes",
+  "time_update_signals": "yes",
+  "format_headings": "moderate",
+  "format_lists": "none",
+  "format_paragraph_length": "medium",
+  "format_special_blocks": [
+   "callout"
+  ],
+  "format_length": "700-1500",
+  "style_register": "conversational_professional",
+  "style_sentence_rhythm": "mild",
+  "style_figurative": "little",
+  "style_hedging": "little"
+ }
+}

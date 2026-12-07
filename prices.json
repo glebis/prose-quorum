@@ -1,0 +1,14 @@
+{
+  "_about": "USD per 1M tokens, Standard tier. Checked 2026-11-25 from third-party pricing pages (not the providers' own tables): verify before relying on them. A model may list several periods; the one whose 'from' is the latest on or before the call date applies. Agents that report their own cost (Claude via ACP, pi via OpenRouter) do not use this file.",
+  "_sources": {
+    "gemini": "https://ai.google.dev/gemini-api/docs/pricing ; https://dev.to/hassann/gemini-4-neon-pricing-3-input-15-output-and-what-a-call-really-costs-5g09 ; https://news.sulat.com/2026/11/25/gemini-4-argon-guides/",
+    "openai": "https://aitokenprice.com/news/gpt-6-2-pricing ; https://www.datastudios.org/post/openai-gpt-6-2-astra-sol-launch-api-pricing-chatgpt-codex"
+  },
+  "gemini-4-argon": [
+    {"from": "2026-01-01", "in": 2.0, "out": 10.0, "note": "introductory rate through 2026-11-30; cached rate not found, billed here at the input rate"},
+    {"from": "2026-12-01", "in": 4.0, "out": 20.0}
+  ],
+  "gemini-4-neon": [{"from": "2026-11-18", "in": 3.0, "out": 15.0, "cached": 0.15}],
+  "gpt-6.2-sol": [{"from": "2026-11-17", "in": 2.0, "out": 10.0, "cached": 0.1}],
+  "gpt-6.2-astra": [{"from": "2026-11-17", "in": 8.0, "out": 40.0, "cached": 0.4}]
+}

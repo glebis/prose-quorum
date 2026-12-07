@@ -1,0 +1,65 @@
+{
+ "file": "/var/folders/76/vjwxtdq16h1d2vc9fkkz0skw0000gn/T/tmpud4_mzh5/page.en.md",
+ "agent": "claude",
+ "answers": {
+  "purpose_primary": "recruit_clients",
+  "purpose_ask_clarity": "single_explicit",
+  "purpose_stated_early": "yes",
+  "purpose_secondary": "yes",
+  "audience_specificity": "named_situations",
+  "audience_addressed": "second_person_pervasive",
+  "audience_exclusion": "no",
+  "audience_prior_knowledge": "none",
+  "flow_opening": "claim_or_thesis",
+  "flow_first_example_position": "first_third",
+  "flow_section_count": "4-6",
+  "flow_section_size_variation": "strong_variation",
+  "flow_closing": "call_to_action",
+  "flow_digressions": "no",
+  "flow_repetition": "yes",
+  "explain_mode": "assertion",
+  "explain_definitions": "no",
+  "explain_reasoning_shown": "moderate",
+  "explain_abstraction_ratio": "balanced",
+  "evidence_kinds": [
+   "personal_experience",
+   "client_stories",
+   "credentials"
+  ],
+  "evidence_quantified": "no",
+  "evidence_limits_admitted": "yes",
+  "evidence_density": "several",
+  "voices_other": [
+   "clients_or_students",
+   "imagined_reader"
+  ],
+  "voices_quotation": "one",
+  "voices_author_presence": "regular",
+  "voices_person": "mixed",
+  "action_cta_count": "1",
+  "action_cta_position": [
+   "bottom"
+  ],
+  "action_steps": "no",
+  "action_prep_required": "yes",
+  "action_friction": "low",
+  "comm_price_shown": "not_mentioned",
+  "comm_offer_blend": "inseparable",
+  "comm_social_proof": "no",
+  "comm_scarcity_urgency": "no",
+  "time_anchoring": "current_trends",
+  "time_references": "no",
+  "time_update_signals": "no",
+  "format_headings": "moderate",
+  "format_lists": "substantial",
+  "format_paragraph_length": "medium",
+  "format_special_blocks": [
+   "pull_quote"
+  ],
+  "format_length": "700-1500",
+  "style_register": "conversational_professional",
+  "style_sentence_rhythm": "varied",
+  "style_figurative": "little",
+  "style_hedging": "some"
+ }
+}

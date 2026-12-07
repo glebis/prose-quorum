@@ -1,0 +1,62 @@
+{
+ "file": "data/pool/human/michaelstern.en.md",
+ "agent": "pi-deepseek-flash",
+ "answers": {
+  "purpose_primary": "explain_offer",
+  "purpose_ask_clarity": "implied",
+  "purpose_stated_early": "yes",
+  "purpose_secondary": "no",
+  "audience_specificity": "specific_type",
+  "audience_addressed": "third_person_groups",
+  "audience_exclusion": "no",
+  "audience_prior_knowledge": "some",
+  "flow_opening": "definition_or_overview",
+  "flow_first_example_position": "first_third",
+  "flow_section_count": "4-6",
+  "flow_section_size_variation": "strong_variation",
+  "flow_closing": "logistics_or_contact",
+  "flow_digressions": "yes",
+  "flow_repetition": "yes",
+  "explain_mode": "step_by_step",
+  "explain_definitions": "yes",
+  "explain_reasoning_shown": "moderate",
+  "explain_abstraction_ratio": "more_abstract",
+  "evidence_kinds": [
+   "personal_experience"
+  ],
+  "evidence_quantified": "no",
+  "evidence_limits_admitted": "yes",
+  "evidence_density": "one_or_two",
+  "voices_other": [
+   "experts_or_authors_cited"
+  ],
+  "voices_quotation": "one",
+  "voices_author_presence": "regular",
+  "voices_person": "first_plural",
+  "action_cta_count": "0",
+  "action_cta_position": [
+   "none"
+  ],
+  "action_steps": "no",
+  "action_prep_required": "no",
+  "action_friction": "low",
+  "comm_price_shown": "not_mentioned",
+  "comm_offer_blend": "inseparable",
+  "comm_social_proof": "no",
+  "comm_scarcity_urgency": "no",
+  "time_anchoring": "timeless",
+  "time_references": "no",
+  "time_update_signals": "no",
+  "format_headings": "moderate",
+  "format_lists": "substantial",
+  "format_paragraph_length": "short",
+  "format_special_blocks": [
+   "none"
+  ],
+  "format_length": "700-1500",
+  "style_register": "conversational_professional",
+  "style_sentence_rhythm": "varied",
+  "style_figurative": "some",
+  "style_hedging": "some"
+ }
+}

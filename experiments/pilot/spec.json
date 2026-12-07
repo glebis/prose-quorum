@@ -1,0 +1,113 @@
+{
+ "name": "pilot",
+ "created": "2026-11-25",
+ "texts": [
+  "data/pool/ai/claude/nickfinck-1.en.md",
+  "data/pool/ai/gemini-argon/wishingwell-1.en.md",
+  "data/pool/ai/claude/flyingwrestler-1.en.md",
+  "data/pool/ai/gemini-argon/engineeringmanager-1.en.md"
+ ],
+ "reviewers": [
+  "claude",
+  "gemini-argon",
+  "gemini-neon",
+  "pi-deepseek",
+  "codex-sol",
+  "codex-astra"
+ ],
+ "template": "de-ai",
+ "extractor": "pi-deepseek-flash",
+ "passes": 3,
+ "judge": "codex-sol",
+ "arms": [
+  {
+   "id": "control",
+   "label": "No change (re-scored)",
+   "steps": []
+  },
+  {
+   "id": "naive",
+   "label": "One-shot rewrite",
+   "steps": [
+    {
+     "op": "rewrite",
+     "agent": "claude"
+    }
+   ]
+  },
+  {
+   "id": "single-loose",
+   "label": "1 reviewer, loose",
+   "steps": [
+    {
+     "op": "review",
+     "agents": [
+      "claude"
+     ],
+     "rule": "loose"
+    }
+   ]
+  },
+  {
+   "id": "agreed",
+   "label": "6 reviewers, agreed",
+   "steps": [
+    {
+     "op": "review",
+     "rule": "agreed"
+    }
+   ]
+  },
+  {
+   "id": "strict",
+   "label": "6 reviewers, strict",
+   "steps": [
+    {
+     "op": "review",
+     "rule": "strict"
+    }
+   ]
+  },
+  {
+   "id": "agreed-x2",
+   "label": "6 reviewers, agreed, 2 rounds",
+   "steps": [
+    {
+     "op": "review",
+     "rule": "agreed"
+    },
+    {
+     "op": "review",
+     "rule": "agreed"
+    }
+   ]
+  },
+  {
+   "id": "structure",
+   "label": "Structural edits only",
+   "steps": [
+    {
+     "op": "structure",
+     "top": 2
+    }
+   ]
+  },
+  {
+   "id": "structure+agreed",
+   "label": "Structure, then 6 reviewers agreed",
+   "steps": [
+    {
+     "op": "structure",
+     "top": 2
+    },
+    {
+     "op": "review",
+     "rule": "agreed"
+    }
+   ]
+  }
+ ],
+ "judges_before": [
+  "gemini-neon"
+ ]
+}

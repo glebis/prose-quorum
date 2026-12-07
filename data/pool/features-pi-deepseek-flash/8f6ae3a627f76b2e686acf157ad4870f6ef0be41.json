@@ -1,0 +1,65 @@
+{
+ "file": "data/pool/ai/gemini-argon/brookewarner-1.en.md",
+ "agent": "pi-deepseek-flash",
+ "answers": {
+  "purpose_primary": "explain_offer",
+  "purpose_ask_clarity": "several_explicit",
+  "purpose_stated_early": "yes",
+  "purpose_secondary": "no",
+  "audience_specificity": "specific_type",
+  "audience_addressed": "second_person_pervasive",
+  "audience_exclusion": "no",
+  "audience_prior_knowledge": "some",
+  "flow_opening": "scene_or_anecdote",
+  "flow_first_example_position": "first_third",
+  "flow_section_count": "7+",
+  "flow_section_size_variation": "mild_variation",
+  "flow_closing": "call_to_action",
+  "flow_digressions": "no",
+  "flow_repetition": "no",
+  "explain_mode": "assertion",
+  "explain_definitions": "yes",
+  "explain_reasoning_shown": "a_little",
+  "explain_abstraction_ratio": "more_concrete",
+  "evidence_kinds": [
+   "personal_experience",
+   "credentials"
+  ],
+  "evidence_quantified": "yes",
+  "evidence_limits_admitted": "no",
+  "evidence_density": "one_or_two",
+  "voices_other": [
+   "none"
+  ],
+  "voices_quotation": "none",
+  "voices_author_presence": "regular",
+  "voices_person": "mixed",
+  "action_cta_count": "4+",
+  "action_cta_position": [
+   "top",
+   "middle",
+   "bottom"
+  ],
+  "action_steps": "no",
+  "action_prep_required": "no",
+  "action_friction": "low",
+  "comm_price_shown": "hinted",
+  "comm_offer_blend": "inseparable",
+  "comm_social_proof": "no",
+  "comm_scarcity_urgency": "no",
+  "time_anchoring": "timeless",
+  "time_references": "no",
+  "time_update_signals": "no",
+  "format_headings": "dominant",
+  "format_lists": "small",
+  "format_paragraph_length": "short",
+  "format_special_blocks": [
+   "none"
+  ],
+  "format_length": "300-700",
+  "style_register": "conversational_professional",
+  "style_sentence_rhythm": "varied",
+  "style_figurative": "little",
+  "style_hedging": "little"
+ }
+}

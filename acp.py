@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+"""Minimal Agent Client Protocol (ACP) client: one prompt, one answer.
+
+The app never holds an API key. It starts *your* agent (Claude Code through
+its ACP adapter, `cmd acp`, codex-acp, ...) over stdio, and the agent signs
+in the way it already does on this machine.
+
+    from acp import ask
+    text = ask(["cmd", "acp"], "Say hi", on_chunk=print)
+
+Review only needs text back, so every tool permission the agent asks for is
+refused and file reads/writes are not offered.
+"""
+import json
+import os
+import subprocess
+import tempfile
+import threading
+from pathlib import Path
+
+
+class ACPError(RuntimeError):
+    pass
+
+
+def ask(cmd, prompt, cwd=None, timeout=300, on_chunk=None, log=None, env=None, auth=None, usage=None):
+    """Send one prompt in a fresh session and return the agent's full reply text.
+    If `usage` is a dict it is filled with what the agent reports: tokens, cost, model."""
+    usage = usage if usage is not None else {}
+    cwd = str(cwd or tempfile.mkdtemp(prefix="lens-acp-"))  # empty dir: no repo context
+    err = open(log, "a") if log else subprocess.DEVNULL
+    proc = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                            stderr=err, text=True, encoding="utf-8", bufsize=1,
+                            env={**os.environ, **(env or {})})
+    timer = threading.Timer(timeout, proc.kill)
+    timer.start()
+    next_id, reply = [0], []
+
+    def send(msg):
+        proc.stdin.write(json.dumps({"jsonrpc": "2.0", **msg}) + "\n")
+        proc.stdin.flush()
+
+    def call(method, params):
+        next_id[0] += 1
+        rid = next_id[0]
+        send({"id": rid, "method": method, "params": params})
+        for raw in proc.stdout:  # serve notifications and agent requests until our answer arrives
+            raw = raw.strip()
+            if not raw:
+                continue
+            try:
+                msg = json.loads(raw)
+            except json.JSONDecodeError:
+                continue  # stray log line on stdout
+            if msg.get("id") == rid and "method" not in msg:
+                if "error" in msg:
+                    e = msg["error"]
+                    raise ACPError(f'{method}: {e.get("message")} {json.dumps(e.get("data", ""))[:300]}')
+                return msg.get("result") or {}
+            if msg.get("method") == "session/update":
+                u = msg["params"].get("update", {})
+                if u.get("sessionUpdate") == "usage_update":
+                    if u.get("cost"):
+                        usage["cost"] = u["cost"].get("amount")
+                    m = (u.get("_meta") or {}).get("_claude/model")
+                    if m:
+                        usage["model"] = m
+                if u.get("sessionUpdate") == "agent_message_chunk":
+                    c = u.get("content") or {}
+                    t = c.get("text", "") if c.get("type") == "text" else ""
+                    reply.append(t)
+                    on_chunk and t and on_chunk(t)
+            elif "method" in msg and "id" in msg:  # a request from the agent
+                if msg["method"] == "session/request_permission":
+                    opts = msg["params"].get("options", [])
+                    rej = next((o for o in opts if str(o.get("kind", "")).startswith("reject")), None)
+                    send({"id": msg["id"], "result": {"outcome": {"outcome": "selected", "optionId": rej["optionId"]}
+                                                      if rej else {"outcome": "cancelled"}}})
+                else:
+                    send({"id": msg["id"], "error": {"code": -32601, "message": "not offered by the lens"}})
+        raise ACPError(f"agent exited during {method} (code {proc.poll()}; timeout {timeout}s?)")
+
+    try:
+        init = call("initialize", {"protocolVersion": 1,
+                                   "clientCapabilities": {"fs": {"readTextFile": False, "writeTextFile": False}, "terminal": False},
+                                   "clientInfo": {"name": "prose-lens", "version": "0.1.0"}})
+        if auth:  # e.g. Gemini CLI: say which of its sign-in methods to use
+            call("authenticate", {"methodId": auth})
+        try:
+            sess = call("session/new", {"cwd": cwd, "mcpServers": []})
+        except ACPError as e:
+            methods = ", ".join(m.get("name") or m.get("id", "") for m in init.get("authMethods", []))
+            raise ACPError(f"{e}. The agent may need you to sign in first ({methods or 'see its docs'}).") from None
+        result = call("session/prompt", {"sessionId": sess["sessionId"], "prompt": [{"type": "text", "text": prompt}]})
+        u = result.get("usage") or {}
+        if u:
+            usage["tokens"] = {"input": (u.get("inputTokens") or 0) + (u.get("cachedReadTokens") or 0),
+                               "cached": u.get("cachedReadTokens") or 0, "cache_write": u.get("cachedWriteTokens") or 0,
+                               "output": u.get("outputTokens") or 0}
+        mu = ((result.get("_meta") or {}).get("quota") or {}).get("model_usage") or []
+        if mu and mu[0].get("model"):
+            usage.setdefault("model", mu[0]["model"])
+        if result.get("stopReason") not in (None, "end_turn"):
+            raise ACPError(f'agent stopped: {result.get("stopReason")}')
+        return "".join(reply)
+    finally:
+        timer.cancel()
+        try:
+            proc.stdin.close()
+        except OSError:
+            pass
+        proc.terminate()
+        try:
+            proc.wait(5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+
+
+AGENTS_FILE = Path(__file__).parent / "agents.json"
+
+
+SOPS_FILE = Path.home() / ".claude/skills/secrets.enc.yaml"
+
+
+def secret(name):
+    """Read one key from the SOPS store for the agent's environment. Never printed or saved."""
+    env = {**os.environ, "SOPS_AGE_KEY_FILE": str(Path.home() / ".config/sops/age/keys.txt")}
+    r = subprocess.run(["sops", "-d", "--extract", f'["{name}"]', str(SOPS_FILE)],
+                       capture_output=True, text=True, env=env)
+    if r.returncode or not r.stdout.strip():
+        raise ACPError(f"{name} not found in {SOPS_FILE.name}")
+    return r.stdout.strip()
+
+
+def agents():
+    """Configured agents: {id: {label, cmd, auth?, secrets?, mode?, output_file?, enabled, panel, default}}.
+    Every entry, on or off (an explicit --agents still runs an off model); the dropdown shows only enabled ones.
+    Relative paths in cmd resolve from here. Editing goes through models.py.
+
+    "secrets": ["GEMINI_API_KEY"] puts those SOPS keys into that agent's environment only.
+    "auth": "<methodId>" sends ACP authenticate with that method before the session starts.
+    "mode": "print" is for CLIs run one prompt at a time (claude -p, pi -p, codex exec): the prompt goes in on stdin and the
+    answer is read from stdout, or from a file when "output_file" names the flag that writes it
+    (codex exec -o FILE). Run in an empty temp dir; tools stay off through the agent's own flags.
+    """
+    import models
+    root = AGENTS_FILE.parent
+    cfg = json.loads(AGENTS_FILE.read_text())
+    panel, default = set(models.panel(cfg)), models.default_id(cfg)
+    out = {}
+    for k, v in cfg.items():
+        if k.startswith("_"):   # "_default" and other file-level settings
+            continue
+        cmd = [str(root / c) if c.startswith("./") else c for c in v["cmd"]]
+        out[k] = {"label": v.get("label", k), "cmd": cmd, "auth": v.get("auth"), "secrets": v.get("secrets", []),
+                  "mode": v.get("mode", "acp"), "output_file": v.get("output_file"), "parse": v.get("parse"),
+                  "model": v.get("model"), "billing": v.get("billing", "api"),
+                  "enabled": models.is_on(v), "panel": k in panel, "default": k == default}
+    return out
+
+
+def _parse_pi(stdout, usage):
+    """pi --mode json: JSONL events; the last assistant message carries text, usage and OpenRouter's cost."""
+    text = ""
+    for l in stdout.splitlines():
+        try:
+            e = json.loads(l)
+        except json.JSONDecodeError:
+            continue
+        m = e.get("message") or {}
+        if e.get("type") == "message_end" and m.get("role") == "assistant":
+            text = "".join(c.get("text", "") for c in m.get("content", []) if c.get("type") == "text")
+            u = m.get("usage") or {}
+            usage["tokens"] = {"input": (u.get("input") or 0) + (u.get("cacheRead") or 0), "cached": u.get("cacheRead") or 0,
+                               "cache_write": u.get("cacheWrite") or 0, "output": u.get("output") or 0, "reasoning": u.get("reasoning") or 0}
+            if (u.get("cost") or {}).get("total") is not None:
+                usage["cost"] = u["cost"]["total"]
+            usage["model"] = m.get("model") or usage.get("model")
+    return text
+
+
+def _parse_codex(stdout, usage):
+    """codex exec --json: the turn.completed event carries token usage (no price)."""
+    for l in stdout.splitlines():
+        try:
+            e = json.loads(l)
+        except json.JSONDecodeError:
+            continue
+        if e.get("type") == "turn.completed":
+            u = e.get("usage") or {}
+            usage["tokens"] = {"input": u.get("input_tokens") or 0, "cached": u.get("cached_input_tokens") or 0,
+                               "cache_write": u.get("cache_write_input_tokens") or 0, "output": u.get("output_tokens") or 0,
+                               "reasoning": u.get("reasoning_output_tokens") or 0}
+
+
+def _parse_claude(stdout, usage):
+    """claude -p --output-format json: one result object with the answer, token usage and the list-price cost."""
+    try:
+        e = json.loads(stdout.strip().splitlines()[-1])
+    except (json.JSONDecodeError, IndexError):
+        return ""
+    if e.get("is_error"):
+        return ""
+    u = e.get("usage") or {}
+    usage["tokens"] = {"input": (u.get("input_tokens") or 0) + (u.get("cache_read_input_tokens") or 0),
+                       "cached": u.get("cache_read_input_tokens") or 0, "cache_write": u.get("cache_creation_input_tokens") or 0,
+                       "output": u.get("output_tokens") or 0,
+                       "reasoning": (u.get("output_tokens_details") or {}).get("thinking_tokens") or 0}
+    if e.get("total_cost_usd") is not None:
+        usage["cost"] = e["total_cost_usd"]
+    usage["model"] = next(iter(e.get("modelUsage") or {}), None) or usage.get("model")
+    return e.get("result") or ""
+
+
+PARSERS = {"pi-json": _parse_pi, "codex-json": _parse_codex, "claude-json": _parse_claude}
+
+
+def ask_print(cmd, prompt, timeout=300, on_chunk=None, log=None, env=None, output_file=None, usage=None, parse=None):
+    """One prompt through a non-ACP CLI: stdin in, final answer out (from a file, a JSON event stream, or stdout)."""
+    usage = usage if usage is not None else {}
+    with tempfile.TemporaryDirectory(prefix="lens-print-") as d:
+        out_path = Path(d) / "answer.txt"
+        full = cmd + ([output_file, str(out_path)] if output_file else []) + (["-"] if output_file else [])
+        err = open(log, "a") if log else subprocess.DEVNULL
+        try:
+            r = subprocess.run(full, input=prompt, cwd=d, capture_output=False, stdout=subprocess.PIPE, stderr=err,
+                               text=True, encoding="utf-8", timeout=timeout, env={**os.environ, **(env or {})})
+        except subprocess.TimeoutExpired:
+            raise ACPError(f"{cmd[0]}: no answer within {timeout}s")
+        finally:
+            if log:
+                err.close()
+        parsed = PARSERS[parse](r.stdout or "", usage) if parse else None
+        text = out_path.read_text() if output_file and out_path.exists() else parsed if parse else r.stdout
+        if r.returncode != 0 or not text.strip():
+            raise ACPError(f"{cmd[0]} exited {r.returncode}: {(r.stdout or '').strip()[-300:]}")
+        if on_chunk:
+            on_chunk(text)
+        return text
+
+
+def ask_agent(agent_id, prompt, purpose="other", **kw):
+    """Ask one configured agent. Every call is logged to usage/usage.jsonl (tokens, cost, its source)."""
+    import time
+    import usage as U
+    a = agents()[agent_id]
+    env = {name: secret(name) for name in a["secrets"]}
+    got, t0, text, error = {}, time.time(), "", None
+    try:
+        if a["mode"] == "print":
+            kw.pop("cwd", None)
+            text = ask_print(a["cmd"], prompt, env=env, output_file=a["output_file"], usage=got, parse=a["parse"], **kw)
+        else:
+            text = ask(a["cmd"], prompt, env=env, auth=a["auth"], usage=got, **kw)
+        return text
+    except Exception as e:
+        error = e
+        raise
+    finally:
+        try:
+            U.record(agent_id, got.get("model") or a["model"], purpose, time.time() - t0, a["billing"],
+                     tokens=got.get("tokens"), cost=got.get("cost"), ok=error is None, error=error,
+                     prompt_chars=len(prompt), answer_chars=len(text or ""))
+        except Exception:  # noqa: BLE001 - logging must never break a review
+            pass
+
+
+if __name__ == "__main__":
+    import sys
+    print(ask_agent(sys.argv[1] if len(sys.argv) > 1 else "claude", "Reply with exactly: ready", timeout=120))

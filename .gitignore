@@ -1,0 +1,41 @@
+__pycache__/
+*.pyc
+.DS_Store
+.acp/node_modules/
+.claude/settings.local.json
+usage/
+
+# documents opened in the editor (paste, CLI, MCP): local only
+data/docs/
+
+# serve.py logs from prose.py open
+out/serve-*.log
+
+# consortium run log (rewritten on every review)
+reviews/agent.log
+app/target/
+
+# the app's own server log
+out/app-serve.log
+
+# Models page: backups of agents.json before each save
+agents.json.bak-*
+agents.json.tmp
+
+# Third-party reference pages of the shape pool: fetch locally with skills/pool-fetch.
+# Only INDEX.tsv, manifest.tsv and the extracted features are shipped.
+data/pool/human/*.md
+# AI rewrites and briefs are derived from those pages (the author's own "mentoring" ones are kept)
+data/pool/ai/*/*.md
+!data/pool/ai/*/mentoring-*.md
+data/pool/briefs/*.json
+!data/pool/briefs/mentoring.json
+# experiment runs edit those rewrites; regenerate with experiment.py
+experiments/*/cells/
+experiments/*/cache/
+# review logs other than the sample document's
+reviews/*.jsonl
+!reviews/mentoring.jsonl
+# build output (python3 build.py)
+out/mentoring-lens.html
+out/metrics.json

@@ -1,0 +1,64 @@
+{
+ "file": "data/pool/human/engineeringmanager.en.md",
+ "agent": "claude",
+ "answers": {
+  "purpose_primary": "teach_something",
+  "purpose_ask_clarity": "implied",
+  "purpose_stated_early": "no",
+  "purpose_secondary": "no",
+  "audience_specificity": "specific_type",
+  "audience_addressed": "second_person_pervasive",
+  "audience_exclusion": "no",
+  "audience_prior_knowledge": "some",
+  "flow_opening": "scene_or_anecdote",
+  "flow_first_example_position": "first_third",
+  "flow_section_count": "7+",
+  "flow_section_size_variation": "strong_variation",
+  "flow_closing": "summary",
+  "flow_digressions": "no",
+  "flow_repetition": "yes",
+  "explain_mode": "example_led",
+  "explain_definitions": "yes",
+  "explain_reasoning_shown": "moderate",
+  "explain_abstraction_ratio": "balanced",
+  "evidence_kinds": [
+   "personal_experience",
+   "named_sources_or_links"
+  ],
+  "evidence_quantified": "no",
+  "evidence_limits_admitted": "yes",
+  "evidence_density": "one_or_two",
+  "voices_other": [
+   "imagined_reader"
+  ],
+  "voices_quotation": "many",
+  "voices_author_presence": "occasional",
+  "voices_person": "second",
+  "action_cta_count": "2-3",
+  "action_cta_position": [
+   "middle",
+   "bottom"
+  ],
+  "action_steps": "yes",
+  "action_prep_required": "no",
+  "action_friction": "low",
+  "comm_price_shown": "hinted",
+  "comm_offer_blend": "no_offer",
+  "comm_social_proof": "no",
+  "comm_scarcity_urgency": "no",
+  "time_anchoring": "timeless",
+  "time_references": "no",
+  "time_update_signals": "no",
+  "format_headings": "moderate",
+  "format_lists": "substantial",
+  "format_paragraph_length": "medium",
+  "format_special_blocks": [
+   "none"
+  ],
+  "format_length": "over_1500",
+  "style_register": "conversational_professional",
+  "style_sentence_rhythm": "varied",
+  "style_figurative": "some",
+  "style_hedging": "some"
+ }
+}
