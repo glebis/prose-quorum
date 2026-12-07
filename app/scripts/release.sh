@@ -64,16 +64,54 @@ kill "$pid" 2>/dev/null || true
 if [ -z "$ok" ]; then cat "$work/serve.log" >&2; echo "server did not start" >&2; exit 1; fi
 echo "server ok"
 
-echo "==> signing (ad hoc) and packing"
-codesign --force --deep --sign - "$bundle"
-codesign --verify --deep --strict "$bundle"
+# Signing. With SIGN_IDENTITY (a "Developer ID Application: …" identity in the
+# keychain) every Mach-O is signed inside-out with the hardened runtime and a
+# timestamp, as notarization requires; without it the bundle is signed ad hoc.
+identity=${SIGN_IDENTITY:--}
+if [ "$identity" = "-" ]; then
+  echo "==> signing ad hoc (set SIGN_IDENTITY for a Developer ID signature)"
+  sign() { codesign --force --sign - "$@"; }
+else
+  echo "==> signing as $identity"
+  sign() { codesign --force --timestamp --options runtime --sign "$identity" "$@"; }
+fi
+# Nested code first: the Python interpreter, its dylibs and extension modules.
+while IFS= read -r -d '' f; do
+  if file -b "$f" | grep -q 'Mach-O'; then
+    case "$f" in
+      */python/bin/*) sign --entitlements "$app_dir/scripts/python.entitlements" "$f" ;;
+      *) sign "$f" ;;
+    esac
+  fi
+done < <(find "$res/python" -type f -print0)
+sign "$bundle"
+codesign --verify --deep --strict --verbose=2 "$bundle"
+
 mkdir -p "$dist"
 name="Prose-$version-macos-$arch"
 rm -f "$dist/$name.zip" "$dist/$name.dmg"
-ditto -c -k --sequesterRsrc --keepParent "$bundle" "$dist/$name.zip"
 mkdir "$work/dmg"
 cp -R "$bundle" "$work/dmg/"
 ln -s /Applications "$work/dmg/Applications"
 hdiutil create -volname "Prose $version" -srcfolder "$work/dmg" -ov -format UDZO "$dist/$name.dmg" >/dev/null
+[ "$identity" = "-" ] || codesign --force --timestamp --sign "$identity" "$dist/$name.dmg"
+
+# Notarization, when an App Store Connect API key is given: submit the dmg
+# (which covers the app inside), then staple the ticket to both.
+if [ "$identity" != "-" ] && [ -n "${NOTARY_KEY_PATH:-}" ]; then
+  echo "==> notarizing"
+  xcrun notarytool submit "$dist/$name.dmg" --wait --timeout 30m \
+    --key "$NOTARY_KEY_PATH" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" \
+    --output-format json | tee "$work/notary.json"
+  grep -q '"status" *: *"Accepted"' "$work/notary.json" || {
+    id=$(sed -n 's/.*"id" *: *"\([^"]*\)".*/\1/p' "$work/notary.json" | head -1)
+    [ -n "$id" ] && xcrun notarytool log "$id" --key "$NOTARY_KEY_PATH" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" || true
+    echo "notarization was not accepted" >&2; exit 1; }
+  xcrun stapler staple "$dist/$name.dmg"
+  xcrun stapler staple "$bundle"
+  spctl --assess --type execute --verbose=2 "$bundle"
+fi
+
+ditto -c -k --sequesterRsrc --keepParent "$bundle" "$dist/$name.zip"
 (cd "$dist" && shasum -a 256 "$name.zip" "$name.dmg" > "$name.sha256")
 ls -lh "$dist"

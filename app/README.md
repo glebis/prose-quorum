@@ -47,6 +47,25 @@ Pushing a tag like `v0.1.0` runs `.github/workflows/release-app.yml` on an Apple
 Silicon runner, which tests, builds and attaches the files to that release.
 Pull requests that touch `app/` run the same build without releasing.
 
+### Signing and notarization
+
+The workflow signs with a Developer ID and notarizes when these repository
+secrets exist (Settings → Secrets and variables → Actions); without them the
+build is signed ad hoc and Gatekeeper asks for Open Anyway.
+
+| secret | what |
+| --- | --- |
+| `MACOS_CERTIFICATE` | base64 of a `.p12` export of the **Developer ID Application** certificate with its private key (`base64 -i cert.p12 \| pbcopy`) |
+| `MACOS_CERTIFICATE_PASSWORD` | the password set when exporting the `.p12` |
+| `APPLE_API_KEY` | base64 of an App Store Connect API key `.p8` (Users and Access → Integrations → Team Keys, role Developer) |
+| `APPLE_API_KEY_ID` | that key's ID |
+| `APPLE_API_ISSUER` | the Issuer ID shown above the keys list |
+
+Locally, `SIGN_IDENTITY="Developer ID Application: …" scripts/release.sh`
+signs with a keychain identity, and `NOTARY_KEY_PATH`, `NOTARY_KEY_ID`,
+`NOTARY_ISSUER` add notarization. The bundled Python gets the entitlements in
+`scripts/python.entitlements`.
+
 Configuration, all optional:
 
 | variable | default | meaning |
@@ -72,8 +91,9 @@ page. A native reading pane is a separate, later piece of work.
   has no way to hide a window, so the alternative was a red button that did
   nothing — worse than an honest quit. The shortcut and Open With still work from
   a cold launch; they just start the app first.
-- **Not signed or notarised.** First launch needs System Settings → Privacy &
-  Security → Open Anyway, or `xattr -dr com.apple.quarantine Prose.app`.
+- **Signed and notarised only when the release workflow has the Developer ID
+  secrets** (see above). An ad hoc build needs System Settings → Privacy &
+  Security → Open Anyway on first launch, or `xattr -dr com.apple.quarantine Prose.app`.
 - **Apple Silicon only** for the release build; build from source on Intel. `packager.toml` carries everything else
   (document types, icon, minimum system version).
 - **The menu-bar extra has no "Show window"** for the same reason as the first
