@@ -62,7 +62,8 @@ build is signed ad hoc and Gatekeeper asks for Open Anyway.
 | `APPLE_API_ISSUER` | the Issuer ID shown above the keys list |
 
 Locally, `SIGN_IDENTITY="Developer ID Application: …" scripts/release.sh`
-signs with a keychain identity, and `NOTARY_KEY_PATH`, `NOTARY_KEY_ID`,
+signs with a keychain identity, and `NOTARY_PROFILE` (a profile saved with
+`xcrun notarytool store-credentials`) or `NOTARY_KEY_PATH`, `NOTARY_KEY_ID`,
 `NOTARY_ISSUER` add notarization. The bundled Python gets the entitlements in
 `scripts/python.entitlements`.
 

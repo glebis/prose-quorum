@@ -98,14 +98,21 @@ hdiutil create -volname "Prose $version" -srcfolder "$work/dmg" -ov -format UDZO
 
 # Notarization, when an App Store Connect API key is given: submit the dmg
 # (which covers the app inside), then staple the ticket to both.
-if [ "$identity" != "-" ] && [ -n "${NOTARY_KEY_PATH:-}" ]; then
+# NOTARY_PROFILE names credentials saved with `xcrun notarytool store-credentials`
+# (handy on a Mac); NOTARY_KEY_PATH/_ID/ISSUER pass an API key (CI).
+notary=()
+if [ -n "${NOTARY_PROFILE:-}" ]; then
+  notary=(--keychain-profile "$NOTARY_PROFILE")
+elif [ -n "${NOTARY_KEY_PATH:-}" ]; then
+  notary=(--key "$NOTARY_KEY_PATH" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER")
+fi
+if [ "$identity" != "-" ] && [ ${#notary[@]} -gt 0 ]; then
   echo "==> notarizing"
-  xcrun notarytool submit "$dist/$name.dmg" --wait --timeout 30m \
-    --key "$NOTARY_KEY_PATH" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" \
+  xcrun notarytool submit "$dist/$name.dmg" --wait --timeout 30m "${notary[@]}" \
     --output-format json | tee "$work/notary.json"
   grep -q '"status" *: *"Accepted"' "$work/notary.json" || {
     id=$(sed -n 's/.*"id" *: *"\([^"]*\)".*/\1/p' "$work/notary.json" | head -1)
-    [ -n "$id" ] && xcrun notarytool log "$id" --key "$NOTARY_KEY_PATH" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" || true
+    [ -n "$id" ] && xcrun notarytool log "$id" "${notary[@]}" || true
     echo "notarization was not accepted" >&2; exit 1; }
   xcrun stapler staple "$dist/$name.dmg"
   xcrun stapler staple "$bundle"
