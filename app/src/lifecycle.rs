@@ -103,8 +103,9 @@ impl Config {
 
 /// The checkout this binary was built in, unless the environment says otherwise.
 ///
-/// `PROSE_REPO` / `PROSE_PYTHON` exist for the spike and for tests; a bundled
-/// `.app` normally uses the compile-time path.
+/// `PROSE_REPO` / `PROSE_PYTHON` exist for the spike and for tests. A local
+/// build uses the compile-time path; a downloaded release, where that path does
+/// not exist, uses the code and Python it carries (see [`crate::bundle`]).
 pub fn config_from_env() -> Config {
     let repo = std::env::var_os("PROSE_REPO")
         .map(PathBuf::from)
@@ -120,21 +121,30 @@ pub fn config_from_env() -> Config {
 }
 
 fn default_repo() -> PathBuf {
-    match option_env!("PROSE_REPO") {
-        Some(p) => PathBuf::from(p),
-        // `env!("CARGO_MANIFEST_DIR")` is `<repo>/app`, and the server lives one level up.
-        None => Path::new(env!("CARGO_MANIFEST_DIR"))
-            .parent()
-            .expect("app/ has a parent")
-            .to_path_buf(),
+    if let Some(p) = option_env!("PROSE_REPO") {
+        return PathBuf::from(p);
     }
+    // `env!("CARGO_MANIFEST_DIR")` is `<repo>/app`, and the server lives one level up.
+    let built_in = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("app/ has a parent")
+        .to_path_buf();
+    // A local build runs against the checkout it was built in. A downloaded
+    // release has no such checkout, and brings its own copy of the code.
+    if built_in.join("prose_quorum/serve.py").is_file() {
+        return built_in;
+    }
+    crate::bundle::installed_repo().unwrap_or(built_in)
 }
 
 fn default_python() -> PathBuf {
-    match option_env!("PROSE_PYTHON") {
-        Some(p) => PathBuf::from(p),
-        None => PathBuf::from("/usr/bin/env python3"),
+    if let Some(p) = option_env!("PROSE_PYTHON") {
+        return PathBuf::from(p);
     }
+    // A release bundles Python 3.12 with numpy; a local build uses the shell's.
+    crate::bundle::resources_dir()
+        .and_then(|r| crate::bundle::bundled_python(&r))
+        .unwrap_or_else(|| PathBuf::from("/usr/bin/env python3"))
 }
 
 /// Newest `.py` in `dir` (the checkout's `prose_quorum/`) — what a running server's `code_mtime` is compared against.
@@ -323,13 +333,20 @@ pub fn spawn_detached(cfg: &Config) -> std::io::Result<PathBuf> {
     // line (`/usr/bin/env python3`, which is what `default_python` returns so
     // that a conda or pyenv python is used when one is active). Splitting here
     // keeps the config a string instead of growing a small argument type.
+    // An existing file is taken whole, so a bundled interpreter under a folder
+    // with a space in its name ("~/My Apps/Prose.app/…") is not split apart.
     let python = cfg.python.to_string_lossy().into_owned();
-    let mut parts = python.split_whitespace();
-    let program = parts
-        .next()
-        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "no python command"))?;
-    let mut cmd = Command::new(program);
-    cmd.args(parts);
+    let mut cmd = if cfg.python.is_file() {
+        Command::new(&cfg.python)
+    } else {
+        let mut parts = python.split_whitespace();
+        let program = parts.next().ok_or_else(|| {
+            std::io::Error::new(std::io::ErrorKind::InvalidInput, "no python command")
+        })?;
+        let mut cmd = Command::new(program);
+        cmd.args(parts);
+        cmd
+    };
     cmd.arg(cfg.serve_py())
         .arg(cfg.port.to_string())
         .current_dir(&cfg.repo)

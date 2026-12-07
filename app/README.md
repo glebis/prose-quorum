@@ -25,16 +25,34 @@ cargo install cargo-packager --locked   # once
 cargo packager -c packager.toml --release --formats app
 ```
 
-The bundle lands at `target/release/Prose.app`. A `.dmg` can be made with
-`sips`/`hdiutil` (packager's own DMG step downloads create-dmg, which needs
-network access and is not required).
+The bundle lands at `target/release/Prose.app`. Built this way it runs the
+server from the checkout it was built in.
+
+### Release build
+
+`scripts/release.sh` makes the self-contained build that goes on GitHub
+Releases: it packages the app, copies the Python code into
+`Contents/Resources/prose-quorum`, adds Python 3.12 with numpy in
+`Contents/Resources/python` (from [uv](https://docs.astral.sh/uv/)), checks that
+the bundled server answers `/api/health`, signs the bundle ad hoc and writes a
+`.zip`, a `.dmg` and their checksums to `target/dist/`.
+
+A downloaded app finds no checkout at its compile-time path, so it installs the
+bundled code to `~/Library/Application Support/Prose/prose-quorum` on first
+launch and runs the server from there with the bundled Python. An update with a
+new version refreshes the code and leaves `data/docs/`, `out/` and
+`agents.json` alone (`src/bundle.rs`).
+
+Pushing a tag like `v0.1.0` runs `.github/workflows/release-app.yml` on an Apple
+Silicon runner, which tests, builds and attaches the files to that release.
+Pull requests that touch `app/` run the same build without releasing.
 
 Configuration, all optional:
 
 | variable | default | meaning |
 | --- | --- | --- |
-| `PROSE_REPO` | the checkout this was built from | the checkout; the server is `prose_quorum/serve.py` in it |
-| `PROSE_PYTHON` | `/usr/bin/env python3` | interpreter that runs the server |
+| `PROSE_REPO` | the checkout this was built from, else the bundled copy | the checkout; the server is `prose_quorum/serve.py` in it |
+| `PROSE_PYTHON` | the bundled Python, else `/usr/bin/env python3` | interpreter that runs the server |
 | `PROSE_HOTKEY` | `ctrl+alt+cmd+KeyV` | the clipboard shortcut |
 
 ## The window
@@ -54,8 +72,9 @@ page. A native reading pane is a separate, later piece of work.
   has no way to hide a window, so the alternative was a red button that did
   nothing — worse than an honest quit. The shortcut and Open With still work from
   a cold launch; they just start the app first.
-- **Not signed or notarised.** First launch needs right-click → Open, or
-  `xattr -d com.apple.quarantine`. `packager.toml` carries everything else
+- **Not signed or notarised.** First launch needs System Settings → Privacy &
+  Security → Open Anyway, or `xattr -dr com.apple.quarantine Prose.app`.
+- **Apple Silicon only** for the release build; build from source on Intel. `packager.toml` carries everything else
   (document types, icon, minimum system version).
 - **The menu-bar extra has no "Show window"** for the same reason as the first
   point: there is no window to show once it is closed.

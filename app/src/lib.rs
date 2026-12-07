@@ -1,4 +1,5 @@
 pub mod browser;
+pub mod bundle;
 pub mod check;
 pub mod doors;
 pub mod float;
