@@ -45,9 +45,25 @@ py=$(uv python find 3.12)
 py_home=$(cd "$(dirname "$(realpath "$py")")/.." && pwd)
 rm -rf "$res/python"
 cp -R "$py_home" "$res/python"
-uv pip install --python "$res/python/bin/python3" --break-system-packages --compile-bytecode numpy
-rm -rf "$res/python/lib/python3.12/test" "$res/python/lib/python3.12/idlelib" \
-       "$res/python/lib/python3.12/tkinter" "$res/python/lib/python3.12/turtledemo"
+uv pip install --python "$res/python/bin/python3" --break-system-packages numpy
+
+echo "==> trimming the bundled Python"
+# Nothing here is used at run time: the installer, GUI toolkits, headers, the
+# static library, test suites and bytecode caches. The app points
+# PYTHONPYCACHEPREFIX at ~/Library/Caches/Prose, so caches are written there on
+# first run and never into the signed bundle.
+py_lib="$res/python/lib/python3.12"
+rm -rf "$res/python/include" "$res/python/share" \
+       "$res/python/lib/pkgconfig" "$res/python/lib/"tcl* "$res/python/lib/"tk* \
+       "$res/python/lib/"itcl* "$res/python/lib/"thread* "$res/python/lib/"libtcl* "$res/python/lib/"libtk* \
+       "$py_lib/"config-3.12-* "$py_lib/test" "$py_lib/idlelib" "$py_lib/tkinter" "$py_lib/turtledemo" \
+       "$py_lib/turtle.py" "$py_lib/ensurepip" "$py_lib/lib2to3" "$py_lib/pydoc_data" \
+       "$py_lib/lib-dynload/"_tkinter* "$py_lib/site-packages/"pip "$py_lib/site-packages/"pip-*
+find "$res/python/bin" -mindepth 1 ! -name 'python3' ! -name 'python3.12' -exec rm -rf {} +
+find "$res/python" -type d \( -name tests -o -name __pycache__ \) -prune -exec rm -rf {} +
+find "$res/python" -name '*.pyc' -delete
+export PYTHONDONTWRITEBYTECODE=1
+du -sh "$res/python"
 "$res/python/bin/python3" -c 'import sys, numpy; assert sys.version_info >= (3, 12); print("python", sys.version.split()[0], "numpy", numpy.__version__)'
 
 echo "==> smoke test: the bundled server answers /api/health"
@@ -121,4 +137,5 @@ fi
 
 ditto -c -k --sequesterRsrc --keepParent "$bundle" "$dist/$name.zip"
 (cd "$dist" && shasum -a 256 "$name.zip" "$name.dmg" > "$name.sha256")
+du -sh "$bundle"
 ls -lh "$dist"

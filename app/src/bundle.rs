@@ -56,6 +56,13 @@ pub fn bundled_python(resources: &Path) -> Option<PathBuf> {
     py.is_file().then_some(py)
 }
 
+/// Is `python` the interpreter inside a `.app`'s `Contents/Resources/python`?
+pub fn is_bundled_python(python: &Path) -> bool {
+    python
+        .to_string_lossy()
+        .contains(".app/Contents/Resources/python/")
+}
+
 /// Where the bundled code is installed so the server can write next to it.
 pub fn install_dir() -> Option<PathBuf> {
     let home = std::env::var_os("HOME")?;
@@ -146,6 +153,8 @@ mod tests {
         assert_eq!(resources_for(&exe), Some(res.clone()));
         assert_eq!(bundled_repo(&res), Some(res.join("prose-quorum")));
         assert_eq!(bundled_python(&res), Some(res.join("python/bin/python3")));
+        assert!(is_bundled_python(&res.join("python/bin/python3")));
+        assert!(!is_bundled_python(Path::new("/usr/bin/env python3")));
     }
 
     #[test]

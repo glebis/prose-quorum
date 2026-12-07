@@ -347,6 +347,16 @@ pub fn spawn_detached(cfg: &Config) -> std::io::Result<PathBuf> {
         cmd.args(parts);
         cmd
     };
+    // The bundled Python ships without bytecode caches (they are a third of its
+    // size) and must not write them into the signed bundle: send them to Caches.
+    if crate::bundle::is_bundled_python(&cfg.python) {
+        if let Some(home) = std::env::var_os("HOME") {
+            cmd.env(
+                "PYTHONPYCACHEPREFIX",
+                PathBuf::from(home).join("Library/Caches/Prose/pycache"),
+            );
+        }
+    }
     cmd.arg(cfg.serve_py())
         .arg(cfg.port.to_string())
         .current_dir(&cfg.repo)
