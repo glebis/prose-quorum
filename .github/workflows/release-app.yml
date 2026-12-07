@@ -1,0 +1,97 @@
+name: Mac app release
+
+# Push a tag like v0.1.0 to build Prose.app and attach it to that release.
+# Pull requests that touch app/, and manual runs, build without releasing.
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: ["app/**", ".github/workflows/release-app.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    runs-on: macos-15 # Apple Silicon
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: astral-sh/setup-uv@v6
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app
+
+      - name: Install cargo-packager
+        run: cargo install cargo-packager --locked
+
+      - name: Test the app
+        working-directory: app
+        run: cargo test
+
+      # Developer ID signing and notarization, when the secrets exist (see
+      # app/README.md). Without them the build is signed ad hoc. Never on a
+      # pull request: secrets are not exposed there.
+      - name: Import the signing certificate
+        id: signing
+        if: github.event_name != 'pull_request'
+        env:
+          CERT_P12: ${{ secrets.MACOS_CERTIFICATE }}
+          CERT_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.APPLE_API_KEY }}
+        run: |
+          if [ -z "$CERT_P12" ]; then echo "no certificate secret: ad hoc build"; exit 0; fi
+          kc="$RUNNER_TEMP/signing.keychain-db"
+          kcpass=$(uuidgen)
+          echo "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$kcpass" "$kc"
+          security set-keychain-settings -lut 21600 "$kc"
+          security unlock-keychain -p "$kcpass" "$kc"
+          security import "$RUNNER_TEMP/cert.p12" -k "$kc" -P "$CERT_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$kcpass" "$kc" >/dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/cert.p12"
+          identity=$(security find-identity -v -p codesigning "$kc" | sed -n 's/.*"\(Developer ID Application:[^"]*\)".*/\1/p' | head -1)
+          [ -n "$identity" ] || { echo "no Developer ID Application identity in the certificate" >&2; exit 1; }
+          echo "identity=$identity" >> "$GITHUB_OUTPUT"
+          if [ -n "$NOTARY_KEY" ]; then
+            echo "$NOTARY_KEY" | base64 --decode > "$RUNNER_TEMP/notary.p8"
+            echo "notary_key=$RUNNER_TEMP/notary.p8" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build Prose.app
+        env:
+          VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+          SIGN_IDENTITY: ${{ steps.signing.outputs.identity }}
+          NOTARY_KEY_PATH: ${{ steps.signing.outputs.notary_key }}
+          NOTARY_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: app/scripts/release.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Prose-macos
+          path: app/target/dist/*
+
+      - name: Attach to the GitHub release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # A build already attached (say, a notarized one made on a Mac) wins
+            # over this one: never replace it.
+            if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -q '^Prose-'; then
+              echo "release $TAG already has a Prose build; not replacing it"
+            else
+              gh release upload "$TAG" app/target/dist/*
+            fi
+          else
+            gh release create "$TAG" app/target/dist/* --title "$TAG" --generate-notes
+          fi
