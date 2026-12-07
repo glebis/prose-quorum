@@ -48,11 +48,7 @@ python3 prose.py models test claude
 
 Download `Prose-<version>-macos-arm64.dmg` (Apple Silicon) from [Releases](https://github.com/glebis/prose-quorum/releases/latest) and drag Prose to Applications. The app carries its own Python 3.12, numpy and a copy of this repo, so it needs no clone. On first launch it installs the code to `~/Library/Application Support/Prose/prose-quorum`, where your documents and `agents.json` live too. You still need a model CLI you're signed in to, such as `claude`.
 
-The app is not signed or notarized, so macOS blocks the first launch. Open it once, then go to System Settings → Privacy & Security and click **Open Anyway**. Or clear the quarantine flag in Terminal:
-
-```bash
-xattr -dr com.apple.quarantine /Applications/Prose.app
-```
+Release builds are signed with a Developer ID and notarized by Apple, so they open without a Gatekeeper warning. Only Apple Silicon builds are published; on an Intel Mac, build from source.
 
 To build it yourself, see [`app/README.md`](app/README.md).
 
