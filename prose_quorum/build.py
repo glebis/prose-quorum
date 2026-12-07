@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
 """Merge metrics + judge annotations into one self-contained HTML viewer.
 
-python3 build.py [file.lang.md ...]  ->  out/mentoring-lens.html
+python3 -m prose_quorum.build [file.lang.md ...]  ->  out/mentoring-lens.html
 
 Also builds the "after" state: every suggested fix applied (same selection
 rule as Clean mode), written to out/clean/*.md and measured with the same
 metrics.analyse(), so before/after numbers come from identical code.
 """
+if __package__ in (None, ""):  # run as a script (python prose_quorum/x.py): make the package importable
+    import sys as _sys, pathlib as _pl
+    _sys.path.insert(0, str(_pl.Path(__file__).resolve().parent.parent))
 import json
 import sys
 import tempfile
 from pathlib import Path
 
-root = Path(__file__).parent
-sys.path.insert(0, str(root))
-from metrics import analyse, self_check  # noqa: E402
+root = Path(__file__).resolve().parent.parent  # the checkout
+from prose_quorum.metrics import analyse, self_check  # noqa: E402
 
 
 def apply_fixes(text, items):
@@ -42,7 +44,7 @@ def payload(files, doc_id, with_annotations=True, write=True):
     files = [Path(f) for f in files]
     metrics = [analyse(f) for f in files]
     by_lang = {d["lang"]: d for d in metrics}
-    ann = json.loads((root / "annotations.json").read_text())
+    ann = json.loads((root / "data/annotations.json").read_text())
     if with_annotations:
         if write:
             (root / "out").mkdir(exist_ok=True)
@@ -103,12 +105,12 @@ def payload(files, doc_id, with_annotations=True, write=True):
 def render(data):
     """The viewer HTML with the payload baked in."""
     blob = json.dumps(data, ensure_ascii=False)
-    return (root / "template.html").read_text().replace("/*__UI__*/", (root / "ui.css").read_text()).replace("/*__DATA__*/null", blob)
+    return (root / "web/template.html").read_text().replace("/*__UI__*/", (root / "web/ui.css").read_text()).replace("/*__DATA__*/null", blob)
 
 
 if __name__ == "__main__":
-    # Any set of languages: python3 build.py data/mentoring.en.md  (one)
-    #                      python3 build.py                        (default pair)
+    # Any set of languages: python3 -m prose_quorum.build data/mentoring.en.md  (one)
+    #                      python3 -m prose_quorum.build                        (default pair)
     files = [Path(a) for a in sys.argv[1:]] or [root / "data/mentoring.en.md", root / "data/mentoring.ru.md"]
     data = payload(files, files[0].stem.split(".")[0])  # mentoring.en.md -> mentoring
     (root / "out/mentoring-lens.html").write_text(render(data))

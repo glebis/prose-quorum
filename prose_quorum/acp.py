@@ -5,12 +5,15 @@ The app never holds an API key. It starts *your* agent (Claude Code through
 its ACP adapter, `cmd acp`, codex-acp, ...) over stdio, and the agent signs
 in the way it already does on this machine.
 
-    from acp import ask
+    from prose_quorum.acp import ask
     text = ask(["cmd", "acp"], "Say hi", on_chunk=print)
 
 Review only needs text back, so every tool permission the agent asks for is
 refused and file reads/writes are not offered.
 """
+if __package__ in (None, ""):  # run as a script (python prose_quorum/x.py): make the package importable
+    import sys as _sys, pathlib as _pl
+    _sys.path.insert(0, str(_pl.Path(__file__).resolve().parent.parent))
 import json
 import os
 import subprocess
@@ -116,7 +119,7 @@ def ask(cmd, prompt, cwd=None, timeout=300, on_chunk=None, log=None, env=None, a
             proc.kill()
 
 
-AGENTS_FILE = Path(__file__).parent / "agents.json"
+AGENTS_FILE = Path(__file__).resolve().parent.parent / "agents.json"
 
 
 SOPS_FILE = Path.home() / ".claude/skills/secrets.enc.yaml"
@@ -143,7 +146,7 @@ def agents():
     answer is read from stdout, or from a file when "output_file" names the flag that writes it
     (codex exec -o FILE). Run in an empty temp dir; tools stay off through the agent's own flags.
     """
-    import models
+    from prose_quorum import models
     root = AGENTS_FILE.parent
     cfg = json.loads(AGENTS_FILE.read_text())
     panel, default = set(models.panel(cfg)), models.default_id(cfg)
@@ -242,7 +245,7 @@ def ask_print(cmd, prompt, timeout=300, on_chunk=None, log=None, env=None, outpu
 def ask_agent(agent_id, prompt, purpose="other", **kw):
     """Ask one configured agent. Every call is logged to usage/usage.jsonl (tokens, cost, its source)."""
     import time
-    import usage as U
+    from prose_quorum import usage as U
     a = agents()[agent_id]
     env = {name: secret(name) for name in a["secrets"]}
     got, t0, text, error = {}, time.time(), "", None

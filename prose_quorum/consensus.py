@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Model agreement and the auto-apply rules, in Python (the viewer's Agree/Auto logic, for the CLI).
 
-    from consensus import clusters, pick, apply_picks
+    from prose_quorum.consensus import clusters, pick, apply_picks
     cl = clusters(runs, paragraphs)            # overlapping flags from several models, per paragraph
     picks, left = pick(cl, paragraphs, rule="agreed")
     new_paragraphs = apply_picks(paragraphs, picks)
@@ -16,6 +16,9 @@ Rules (what may be applied without asking):
           wording), so applying it gives exactly the text they agreed on.
   loose   one model is enough; still no "keep", wording required, self-check clean.
 """
+if __package__ in (None, ""):  # run as a script (python prose_quorum/x.py): make the package importable
+    import sys as _sys, pathlib as _pl
+    _sys.path.insert(0, str(_pl.Path(__file__).resolve().parent.parent))
 import re
 
 RULES = {

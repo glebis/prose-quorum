@@ -23,14 +23,14 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 
-import consensus
-import docstore
-import usage as U
+from prose_quorum import consensus
+from prose_quorum import docstore
+from prose_quorum import usage as U
 
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).resolve().parent.parent  # the checkout
 def reviewers():
     """Default reviewers: the panel set on the Models page (models.panel); no Gemini unless you add it."""
-    import models
+    from prose_quorum import models
     return models.panel()
 PRESETS = {
     "strict": [{"op": "review", "rule": "strict"}],
@@ -58,7 +58,7 @@ class CostCap(Exception):
 
 # ---------- small helpers
 def pars_of(text):
-    import shape
+    from prose_quorum import shape
     return [p.strip() for p in re.split(r"\n\s*\n", shape.strip_frontmatter(text)) if p.strip()]
 
 
@@ -67,7 +67,7 @@ def join(pars):
 
 
 def measure(text, lang):
-    from metrics import analyse
+    from prose_quorum.metrics import analyse
     with tempfile.TemporaryDirectory() as d:
         f = Path(d) / f"page.{lang}.md"
         f.write_text(text)
@@ -83,7 +83,7 @@ def lint(text, lang):
     """humanizer-ru's deterministic gate; Russian only (every rule in it is Russian-specific)."""
     if lang != "ru":
         return None
-    from humanizer.lint import detect
+    from prose_quorum.humanizer.lint import detect
     return detect(text, lang)
 
 
@@ -94,8 +94,8 @@ def cost_of(records):
 
 
 def check_options(agents, template, lens, rule=None):
-    from acp import agents as known_agents
-    from review import lenses, templates
+    from prose_quorum.acp import agents as known_agents
+    from prose_quorum.review import lenses, templates
     bad = [a for a in agents if a not in known_agents()]
     if bad:
         raise ValueError(f"unknown agents {bad}; configured: {', '.join(known_agents())}")
@@ -136,7 +136,7 @@ def clusters_summary(cl, limit=60):
 
 # ---------- steps (each works on the paragraph slots the browser uses: index p never shifts)
 def step_review(doc_id, lang, slots, st, opt, events, note):
-    from review import consortium
+    from prose_quorum.review import consortium
     agents = st.get("agents") or opt["agents"]
     rule, need = st.get("rule", "strict"), st.get("min_agree", 2)
     if rule != "loose" and len(agents) < need:
@@ -163,7 +163,7 @@ def step_review(doc_id, lang, slots, st, opt, events, note):
 
 
 def step_structure(doc_id, lang, slots, st, opt, events, note):
-    import shape
+    from prose_quorum import shape
     if lang != "en":
         return slots, {"op": "structure", "skipped": "structural edits are English only (the pool is English)"}
     note("reading the page's structure")
@@ -244,7 +244,7 @@ def clean(text, preset="strict", steps=None, agents=None, template="de-ai", lens
         if score_shape and lang == "en":
             note("scoring structural rarity of both versions")
             try:
-                import shape
+                from prose_quorum import shape
                 b, a = shape.score_text(original, name="before"), shape.score_text(cleaned, name="after")
                 result["shape"] = {"before_pct": b["pct"], "after_pct": a["pct"],
                                    "note": "percentile of structural rarity against the pool; higher reads less like AI. Noise is about ±15."}
@@ -253,9 +253,9 @@ def clean(text, preset="strict", steps=None, agents=None, template="de-ai", lens
         if judge and result["changed"]:
             note(f"judging meaning with {judge}")
             try:
-                from acp import ask_agent
-                import shape
-                from experiment import JUDGE_PROMPT
+                from prose_quorum.acp import ask_agent
+                from prose_quorum import shape
+                from prose_quorum.experiment import JUDGE_PROMPT
                 v = shape.parse_json_obj(ask_agent(judge, JUDGE_PROMPT.format(a=original, b=cleaned), purpose="mcp:judge", timeout=600))
                 result["meaning"] = {"score": int(v.get("score", 0)), "lost": v.get("lost", [])[:8],
                                      "added": v.get("added", [])[:8], "judge": judge}
@@ -297,7 +297,7 @@ def evaluate(text, mode="quick", agents=None, template="de-ai", lens=None, lang=
         result["id"] = meta["id"]
         U.TAG = f"mcp:evaluate:{meta['id']}"
         try:
-            from review import consortium
+            from prose_quorum.review import consortium
             slots = pars_of(docstore.current_text(meta["id"]))
             note(f"reviewing with {', '.join(agents)}")
             out = consortium(list(dict.fromkeys(agents)), template, meta["id"], lang, slots, lens_id=lens)
@@ -313,7 +313,7 @@ def evaluate(text, mode="quick", agents=None, template="de-ai", lens=None, lang=
             elif spent > max_cost_usd:
                 result["shape"] = {"skipped": f"cost cap: spent ${spent:.2f} of ${max_cost_usd:.2f}"}
             else:
-                import shape
+                from prose_quorum import shape
                 note("reading structure (3 passes)")
                 s = shape.score_text(body)
                 d = shape.diagnose_text(body)

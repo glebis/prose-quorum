@@ -1,22 +1,20 @@
 __pycache__/
 *.pyc
 .DS_Store
-.acp/node_modules/
 .claude/settings.local.json
-usage/
-
-# documents opened in the editor (paste, CLI, MCP): local only
-data/docs/
-
-# serve.py logs from prose.py open
-out/serve-*.log
-
-# consortium run log (rewritten on every review)
-reviews/agent.log
 app/target/
 
-# the app's own server log
-out/app-serve.log
+# Local state written at run time: model usage log, opened documents, edit history,
+# review logs, build output and server logs, experiment runs
+usage/
+data/docs/
+history/
+reviews/
+out/
+experiments/
+
+# Claude ACP adapter, installed by `prose.py setup` (npm install --prefix .acp)
+.acp/node_modules/
 
 # Models page: backups of agents.json before each save
 agents.json.bak-*
@@ -30,12 +28,3 @@ data/pool/ai/*/*.md
 !data/pool/ai/*/mentoring-*.md
 data/pool/briefs/*.json
 !data/pool/briefs/mentoring.json
-# experiment runs edit those rewrites; regenerate with experiment.py
-experiments/*/cells/
-experiments/*/cache/
-# review logs other than the sample document's
-reviews/*.jsonl
-!reviews/mentoring.jsonl
-# build output (python3 build.py)
-out/mentoring-lens.html
-out/metrics.json

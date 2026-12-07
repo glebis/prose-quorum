@@ -11,10 +11,10 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-import docstore
-import pipeline
-import review
-import usage as U
+from prose_quorum import docstore
+from prose_quorum import pipeline
+from prose_quorum import review
+from prose_quorum import usage as U
 
 TEXT = ("We leverage synergy to empower teams across the whole company.\n\n"
         "Plain sentences stay as they are, because nobody flags them at all.\n\n"
@@ -36,7 +36,7 @@ class Pipeline(unittest.TestCase):
         t = Path(self.tmp.name)
         self.patches = [mock.patch.object(docstore, "DOCS", t / "docs"),
                         mock.patch.object(U, "LOG", t / "usage.jsonl"),
-                        mock.patch("acp.agents", return_value={a: {"label": a, "billing": "api"} for a in "ABC"})]
+                        mock.patch("prose_quorum.acp.agents", return_value={a: {"label": a, "billing": "api"} for a in "ABC"})]
         for p in self.patches:
             p.start()
         review.agents = lambda: {a: {"label": a, "billing": "api"} for a in "ABC"}
@@ -44,7 +44,7 @@ class Pipeline(unittest.TestCase):
     def tearDown(self):
         for p in self.patches:
             p.stop()
-        review.agents = __import__("acp").agents
+        review.agents = __import__("prose_quorum.acp", fromlist=["agents"]).agents
         self.tmp.cleanup()
 
     def run_clean(self, spec, **kw):
@@ -121,8 +121,8 @@ class Pipeline(unittest.TestCase):
         spec = {"A": [{"p": 1, "quote": "nobody flags them", "fix": "x"}, {"p": 0, "quote": "leverage synergy", "fix": "use"}],
                 "B": [{"p": 0, "quote": "leverage synergy", "fix": "use"}], "C": [{"p": 0, "quote": "leverage synergy", "fix": "use"}]}
         with mock.patch.object(review, "ask_agent", fake_answers(spec)), \
-             mock.patch("shape.score_text", return_value={"pct": 40.0, "lo": 30.0, "hi": 50.0}), \
-             mock.patch("shape.diagnose_text", return_value={"flags": []}):
+             mock.patch("prose_quorum.shape.score_text", return_value={"pct": 40.0, "lo": 30.0, "hi": 50.0}), \
+             mock.patch("prose_quorum.shape.diagnose_text", return_value={"flags": []}):
             r = pipeline.evaluate(TEXT, mode="full", agents=["A", "B", "C"])
         f = r["review"]["findings"]
         self.assertEqual((f[0]["quote"], f[0]["agreement"]), ("leverage synergy", "all"))
@@ -136,8 +136,8 @@ class Pipeline(unittest.TestCase):
                 "stable": True, "length_linked": False, "alternatives": []}
         sg = {"plan": "open with the example", "edits": [{"p": 3, "after": ""}, {"p": 1, "after": "It is a way to grow. We help teams."}],
               "needs": ""}
-        with mock.patch("shape.diagnose_text", return_value={"flags": [flag]}), \
-             mock.patch("shape.suggest_structural_edit", return_value=sg):
+        with mock.patch("prose_quorum.shape.diagnose_text", return_value={"flags": [flag]}), \
+             mock.patch("prose_quorum.shape.suggest_structural_edit", return_value=sg):
             r = pipeline.clean(TEXT, preset="structure")
         events = [json.loads(l) for l in docstore.history_path(r["id"]).read_text().splitlines()]
         self.assertEqual([(e["source"], e["p"]) for e in events], [("structure", 2), ("structure", 0)])

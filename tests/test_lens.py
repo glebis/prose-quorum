@@ -5,7 +5,7 @@ Run: python3 -m unittest tests.test_lens -v
 import unittest
 from pathlib import Path
 
-from review import build_prompt, lenses, load_template
+from prose_quorum.review import build_prompt, lenses, load_template
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -17,14 +17,14 @@ class HumanizerLens(unittest.TestCase):
         self.assertIsNone(lens["glossary"])
 
     def test_prompt_carries_the_hard_bans(self):
-        p = build_prompt(load_template(ROOT / "templates/de-ai.md"), "ru", ["Абзац — один."],
+        p = build_prompt(load_template(ROOT / "data/templates/de-ai.md"), "ru", ["Абзац — один."],
                          lens=lenses()["humanizer-ru"])
         for phrase in ("не просто", "длинное тире", "правило трёх"):
             self.assertIn(phrase, p)
 
     def test_categories_still_come_from_the_template(self):
         # The lens adds the terminology category; everything else is the template's, not the lens's.
-        p = build_prompt(load_template(ROOT / "templates/de-ai.md"), "ru", ["Абзац."],
+        p = build_prompt(load_template(ROOT / "data/templates/de-ai.md"), "ru", ["Абзац."],
                          lens=lenses()["humanizer-ru"])
         self.assertIn("terminology", p)
         self.assertIn("ai_tone", p)
@@ -51,7 +51,7 @@ class HumanizerLens(unittest.TestCase):
 
 class ConsensusContract(unittest.TestCase):
     def test_a_lens_adds_no_template(self):
-        from review import templates
+        from prose_quorum.review import templates
         self.assertEqual(sorted(templates()), ["de-ai", "jargon"])
 
     def test_every_lens_has_a_language_and_a_label(self):

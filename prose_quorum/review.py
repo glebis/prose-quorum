@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """Run a review template through an ACP agent and turn the answer into lens suggestions.
 
-    python3 review.py --agent claude --template de-ai data/mentoring.en.md
+    python3 -m prose_quorum.review --agent claude --template de-ai data/mentoring.en.md
 
 Every run is appended to reviews/<doc>.jsonl:
   {run, t, agent, template, lang, items:[...], rejected:[{item, reason}]}
 Items that do not quote the text exactly are rejected, not guessed at. Accepted items
 get the same self-check as hand-written ones (metrics.self_check).
 """
+if __package__ in (None, ""):  # run as a script (python prose_quorum/x.py): make the package importable
+    import sys as _sys, pathlib as _pl
+    _sys.path.insert(0, str(_pl.Path(__file__).resolve().parent.parent))
 import argparse
 import json
 import re
@@ -17,10 +20,10 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
-from acp import agents, ask_agent
-from metrics import self_check, strip_frontmatter
+from prose_quorum.acp import agents, ask_agent
+from prose_quorum.metrics import self_check, strip_frontmatter
 
-root = Path(__file__).parent
+root = Path(__file__).resolve().parent.parent  # the checkout
 WRITE = threading.Lock()   # consortium runs append to the same jsonl from several threads
 LANG_NAME = {"en": "English", "ru": "Russian"}
 
@@ -43,14 +46,14 @@ def load_template(f):
 
 
 def templates():
-    out = {f.stem: load_template(f) for f in sorted((root / "templates").glob("*.md"))}
+    out = {f.stem: load_template(f) for f in sorted((root / "data" / "templates").glob("*.md"))}
     return {**out, **EXTRA_TEMPLATES}
 
 
 def lenses():
     """lenses/*.md: who is reading (role, audience, standards) + optional glossary. Layered on any template."""
     out = {}
-    for f in sorted((root / "lenses").glob("*.md")):
+    for f in sorted((root / "data" / "lenses").glob("*.md")):
         head, body = f.read_text().split("---", 2)[1:]
         meta = dict(l.split(":", 1) for l in head.strip().splitlines())
         meta = {k.strip(): v.strip() for k, v in meta.items()}
@@ -62,7 +65,7 @@ def lenses():
 def glossary(name):
     """glossaries/<name>.tsv: term<TAB>use instead<TAB>note. A trailing * matches any word ending."""
     rows = []
-    for line in (root / "glossaries" / f"{name}.tsv").read_text().splitlines():
+    for line in (root / "data" / "glossaries" / f"{name}.tsv").read_text().splitlines():
         if not line.strip() or line.startswith("#"):
             continue
         term, use, note = (line.split("\t") + ["", ""])[:3]
@@ -183,7 +186,7 @@ def review(agent_id, template_id, doc, lang, paragraphs, on_chunk=None, lens_id=
            "items": items, "rejected": rejected}
     if group:
         rec["consortium"] = group
-    import docstore
+    from prose_quorum import docstore
     rf = docstore.reviews_path(doc)
     rf.parent.mkdir(parents=True, exist_ok=True)
     with WRITE, rf.open("a") as f:

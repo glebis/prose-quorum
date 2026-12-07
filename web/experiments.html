@@ -90,7 +90,7 @@ async function boot() {
   S.list = await get('/api/experiments');
   if (!S.list.length) {
     $('#main').innerHTML = `<div class="panel"><h2>No experiments yet</h2><p class="lede">Create and run the pilot (4 texts × 8 arms):</p>
-      <pre>python3 experiment.py new pilot --texts 4\npython3 experiment.py run pilot</pre><p class="note">The page viewer and the CLI keep working without one.</p></div>`;
+      <pre>python3 -m prose_quorum.experiment new pilot --texts 4\npython3 -m prose_quorum.experiment run pilot</pre><p class="note">The page viewer and the CLI keep working without one.</p></div>`;
     return;
   }
   S.exp = S.exp && S.list.some(e => e.name === S.exp) ? S.exp : S.list[S.list.length - 1].name;
@@ -165,7 +165,7 @@ async function renderText() {
   S.text = texts.includes(S.text) ? S.text : texts[0];
   const T = S.texts[S.text] || (S.texts[S.text] = await get(`/api/experiment?name=${encodeURIComponent(S.exp)}&text=${encodeURIComponent(S.text)}`));
   const arms = Object.keys(T.arms);
-  if (!arms.length) { $('#main').innerHTML = `<div class="panel"><h2>This text has no finished arms yet</h2><pre>python3 experiment.py run ${esc(S.exp)}</pre></div>`; return }
+  if (!arms.length) { $('#main').innerHTML = `<div class="panel"><h2>This text has no finished arms yet</h2><pre>python3 -m prose_quorum.experiment run ${esc(S.exp)}</pre></div>`; return }
   S.a = arms.includes(S.a) ? S.a : arms.includes('agreed') ? 'agreed' : arms[0];
   S.b = arms.includes(S.b) ? S.b : arms.includes('naive') ? 'naive' : arms[1] || arms[0];
   writeURL(false);
@@ -193,7 +193,7 @@ async function renderJudge() {
   const tid = texts[Math.floor(Math.random() * texts.length)];
   const T = S.texts[tid] || (S.texts[tid] = await get(`/api/experiment?name=${encodeURIComponent(S.exp)}&text=${encodeURIComponent(tid)}`));
   const pool = Object.entries(T.arms).filter(([, c]) => c.ok).map(([id, c]) => ({ id, text: c.after })).concat([{ id: 'human', text: T.human }]);
-  if (pool.length < 2) { $('#main').innerHTML = `<div class="panel"><h2>Not enough finished arms to judge yet</h2><pre>python3 experiment.py run ${esc(S.exp)}</pre></div>`; return }
+  if (pool.length < 2) { $('#main').innerHTML = `<div class="panel"><h2>Not enough finished arms to judge yet</h2><pre>python3 -m prose_quorum.experiment run ${esc(S.exp)}</pre></div>`; return }
   const shuffled = pool.sort(() => Math.random() - 0.5).slice(0, 2);
   J = { text: tid, a: shuffled[0], b: shuffled[1], done: false, labels: { ...T.labels, human: 'Human original' } };
   $('#main').innerHTML = `<div class="panel"><h2>Which version reads more like a person wrote it?</h2>
@@ -229,7 +229,7 @@ document.addEventListener('keydown', e => {
   if (J && !J.done && ['1', '2', '3'].includes(e.key)) judge({ 1: 'a', 2: 'b', 3: 'tie' }[e.key]);
   else if (J && J.done && (e.key === 'Enter' || e.key === ' ') && !e.target.closest('button')) { e.preventDefault(); load() }
 });
-boot().catch(e => { $('#main').innerHTML = `<div class="panel"><h2>Could not load experiments</h2><p>${esc(e.message)}</p><p class="note">Is <code>python3 serve.py</code> running?</p></div>` });
+boot().catch(e => { $('#main').innerHTML = `<div class="panel"><h2>Could not load experiments</h2><p>${esc(e.message)}</p><p class="note">Is <code>python3 -m prose_quorum.serve</code> running?</p></div>` });
 </script>
 </body>
 </html>

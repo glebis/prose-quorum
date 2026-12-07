@@ -4,10 +4,10 @@
 Test texts are AI rewrites from the pool (data/pool/ai/<agent>/<slug>-<i>.en.md); each has the human
 original it was written from (data/pool/human/<slug>.en.md), so every arm can be measured against it.
 
-    python3 experiment.py new pilot --texts 4 --seed 1          writes experiments/pilot/spec.json (8 default arms)
-    python3 experiment.py run pilot [--jobs 4]                  runs every (text, arm) cell; resumable
-    python3 experiment.py rejudge pilot --judge codex-sol      re-scores meaning with another judge; keeps earlier scores
-    python3 experiment.py summary pilot [--json]                arms x outcomes, median change + 90% bootstrap CI
+    python3 -m prose_quorum.experiment new pilot --texts 4 --seed 1          writes experiments/pilot/spec.json (8 default arms)
+    python3 -m prose_quorum.experiment run pilot [--jobs 4]                  runs every (text, arm) cell; resumable
+    python3 -m prose_quorum.experiment rejudge pilot --judge codex-sol      re-scores meaning with another judge; keeps earlier scores
+    python3 -m prose_quorum.experiment summary pilot [--json]                arms x outcomes, median change + 90% bootstrap CI
 
 Layout: experiments/<name>/spec.json, cells/<text>__<arm>.json, cache/ (shared steps), judgments.jsonl.
 Every model call is tagged in usage/usage.jsonl with exp:<name>:<text>:<step>.
@@ -22,6 +22,9 @@ Outcomes per cell (before = the AI rewrite, after = the arm's output; human = th
 Scores use fresh reading passes for every version, and the text's own family (its human original and
 sibling rewrites) is left out of the pool, so nothing is scored against itself.
 """
+if __package__ in (None, ""):  # run as a script (python prose_quorum/x.py): make the package importable
+    import sys as _sys, pathlib as _pl
+    _sys.path.insert(0, str(_pl.Path(__file__).resolve().parent.parent))
 import argparse
 import hashlib
 import json
@@ -33,11 +36,10 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).parent
-sys.path.insert(0, str(ROOT))
-import consensus  # noqa: E402
-import shape  # noqa: E402
-import usage as U  # noqa: E402
+ROOT = Path(__file__).resolve().parent.parent  # the checkout
+from prose_quorum import consensus  # noqa: E402
+from prose_quorum import shape  # noqa: E402
+from prose_quorum import usage as U  # noqa: E402
 
 EXP = ROOT / "experiments"
 REVIEWERS = ["claude", "pi-deepseek", "codex-sol", "codex-astra"]   # no Gemini: prepaid credits are not refilled
@@ -107,7 +109,7 @@ class Cache:
 
 # ---------- steps
 def step_review(cache, pars, st, spec, tag):
-    from review import consortium, review
+    from prose_quorum.review import consortium, review
     agents = st.get("agents") or spec["reviewers"]
     tpl = st.get("template", spec.get("template", "de-ai"))
     used, runs = [], []
@@ -130,7 +132,7 @@ def step_review(cache, pars, st, spec, tag):
 
 
 def step_rewrite(cache, pars, st, spec, tag):
-    from acp import ask_agent
+    from prose_quorum.acp import ask_agent
     a = st.get("agent", "claude")
     key = f"rewrite-{h(join(pars))}-{a}"
     rec = cache.get(key, lambda: ask_agent(a, REWRITE_PROMPT.format(text=join(pars)), purpose="exp:rewrite", timeout=600), f"{tag}:rewrite:{a}")
@@ -160,7 +162,7 @@ def step_structure(cache, pars, st, spec, tag, exclude):
 # ---------- measuring
 def measure(text):
     import tempfile
-    from metrics import analyse
+    from prose_quorum.metrics import analyse
     with tempfile.TemporaryDirectory() as d:
         f = Path(d) / "page.en.md"
         f.write_text(text)
@@ -183,7 +185,7 @@ def struct_vector(cache, text, spec, exclude, start, tag):
 
 
 def judge(cache, a, b, spec, tag, agent=None):
-    from acp import ask_agent
+    from prose_quorum.acp import ask_agent
     j = agent or spec["judge"]
     key = f"judge-{h(a)}-{h(b)}-{j}"
     def run():

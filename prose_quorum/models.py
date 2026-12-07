@@ -14,7 +14,7 @@ import subprocess
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).resolve().parent.parent  # the checkout
 FILE = ROOT / "agents.json"
 STATUS = ROOT / "usage" / "model-tests.json"
 SOPS_FILE = Path.home() / ".claude/skills/secrets.enc.yaml"
@@ -248,7 +248,7 @@ def remove(id, path=None):
 
 def test(id, timeout=120):
     """One short prompt through acp.ask_agent (logged to usage). Records the result in usage/model-tests.json."""
-    import acp
+    from prose_quorum import acp
     t0, res = time.time(), {}
     try:
         reply = acp.ask_agent(id, "Reply with exactly one word: ready", purpose="model-test", timeout=timeout)
@@ -259,7 +259,7 @@ def test(id, timeout=120):
         res = {"ok": False, "error": str(e)[:300]}
     res.update(seconds=round(time.time() - t0, 1), at=time.strftime("%Y-%m-%dT%H:%M:%S"))
     try:
-        import usage as U
+        from prose_quorum import usage as U
         last = [r for r in U.load() if r.get("agent") == id and r.get("purpose") == "model-test"][-1:]
         if last and last[0].get("cost_usd") is not None:
             res["cost"] = last[0]["cost_usd"]

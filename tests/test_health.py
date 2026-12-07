@@ -27,7 +27,7 @@ class HealthRoute(unittest.TestCase):
     def setUpClass(cls):
         cls.port = free_port()
         cls.proc = subprocess.Popen(
-            [sys.executable, str(ROOT / "serve.py"), str(cls.port)],
+            [sys.executable, str(ROOT / "prose_quorum" / "serve.py"), str(cls.port)],
             cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
         deadline = time.time() + 15
@@ -64,7 +64,7 @@ class HealthRoute(unittest.TestCase):
         self.assertEqual(self.get()["pid"], self.proc.pid)
 
     def test_code_mtime_tracks_the_newest_module_on_disk(self):
-        newest = max(p.stat().st_mtime for p in ROOT.glob("*.py"))
+        newest = max(p.stat().st_mtime for p in (ROOT / "prose_quorum").glob("*.py"))
         self.assertAlmostEqual(self.get()["code_mtime"], newest, delta=0.001)
 
     def test_does_not_need_agents_json(self):
@@ -77,7 +77,7 @@ class HealthRoute(unittest.TestCase):
         # were recomputed per request it would always agree with the disk, and
         # that check could never fire.
         with tempfile.NamedTemporaryFile(
-            dir=ROOT, prefix="zz-probe-", suffix=".py", delete=False
+            dir=ROOT / "prose_quorum", prefix="zz-probe-", suffix=".py", delete=False
         ) as f:
             f.write(b"# a file newer than the running server\n")
             probe = Path(f.name)
@@ -86,7 +86,7 @@ class HealthRoute(unittest.TestCase):
             # would report it and a frozen one will not.
             os.utime(probe, (time.time() + 60, time.time() + 60))
             reported = self.get()["code_mtime"]
-            on_disk = max(p.stat().st_mtime for p in ROOT.glob("*.py"))
+            on_disk = max(p.stat().st_mtime for p in (ROOT / "prose_quorum").glob("*.py"))
             self.assertLess(reported, on_disk - 30, "code_mtime followed the disk")
         finally:
             probe.unlink()

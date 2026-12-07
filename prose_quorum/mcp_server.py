@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """prose-quorum MCP server (stdio, MCP 2.0 / protocol 2026-07-28, official Python SDK v2).
 
-Run: uv run --with "mcp>=2,<3" python mcp_server.py      (port: env PROSE_EVAL_PORT, default 8765)
+Run: uv run --with "mcp>=2,<3" python -m prose_quorum.mcp_server      (port: env PROSE_EVAL_PORT, default 8765)
 Every tool talks to the local serve.py over HTTP, starting it if needed, so the browser and agents share one store.
 """
+if __package__ in (None, ""):  # run as a script (python prose_quorum/x.py): make the package importable
+    import sys as _sys, pathlib as _pl
+    _sys.path.insert(0, str(_pl.Path(__file__).resolve().parent.parent))
 import asyncio
 import functools
 import os
@@ -15,11 +18,10 @@ from urllib.parse import quote
 from pathlib import Path
 from typing import Any
 
-sys.path.insert(0, str(Path(__file__).parent))
 
 from mcp.server.mcpserver import Context, MCPServer  # noqa: E402
 
-import prose  # noqa: E402  (HTTP helpers: api, ensure_server, open_doc)
+from prose_quorum import cli as prose  # noqa: E402  (HTTP helpers: api, ensure_server, open_doc)
 
 PORT = int(os.environ.get("PROSE_EVAL_PORT", "8765"))
 mcp = MCPServer("prose-quorum")
@@ -175,7 +177,7 @@ async def clean_text(text: str, preset: str = "strict", agents: list[str] | None
     Returns {text, changed, steps: [{applied, changes: [{paragraph, before, after, why, agreed_by}],
     left_for_author, open_findings}], metrics: {before, after, change}, cost, url, id}. Give the user `url` to
     review the changes in the editor; `open_findings` are issues the models raised but did not agree to fix."""
-    import pipeline
+    from prose_quorum import pipeline
     return await run_job("clean", lambda note: pipeline.clean(
         text, preset=preset, steps=steps, agents=agents, template=template, lens=lens, lang=lang, rounds=rounds,
         max_cost_usd=max_cost_usd, score_shape=score_shape, judge=judge, title=title, progress=note), wait, ctx)
@@ -193,7 +195,7 @@ async def evaluate_text(text: str, mode: str = "quick", agents: list[str] | None
       the structural rarity percentile against 95 human and AI pool texts (English). Takes 1-5 minutes, and
       creates a store document whose `url` shows the review in the browser editor.
     Other options as in clean_text. wait=false returns {job_id}; poll get_job."""
-    import pipeline
+    from prose_quorum import pipeline
     return await run_job("evaluate", lambda note: pipeline.evaluate(
         text, mode=mode, agents=agents, template=template, lens=lens, lang=lang, title=title,
         max_cost_usd=max_cost_usd, progress=note), wait, ctx)
@@ -215,9 +217,9 @@ def get_job(job_id: str) -> dict[str, Any]:
 def list_options() -> dict[str, Any]:
     """What clean_text / evaluate_text accept: presets, agents (billing: api = money spent, subscription =
     covered by a plan), review templates, lenses, and the default reviewers."""
-    import pipeline
-    from acp import agents
-    from review import lenses, templates
+    from prose_quorum import pipeline
+    from prose_quorum.acp import agents
+    from prose_quorum.review import lenses, templates
     return {"presets": pipeline.PRESET_NOTES, "default_agents": pipeline.reviewers(),
             "agents": {k: {"label": v.get("label"), "billing": v.get("billing")} for k, v in agents().items()},
             "templates": sorted(templates()), "lenses": sorted(lenses()), "rules": consensus_rules()}
@@ -231,7 +233,7 @@ def list_options() -> dict[str, Any]:
 def setup_status() -> dict[str, Any]:
     """What this machine has: CLIs (claude-agent-acp, codex, pi, gemini, sops) with versions and install commands,
     which keys are present (never their values) with the command to add one, and each model's last test."""
-    import models
+    from prose_quorum import models
     return models.setup_status()
 
 
@@ -239,7 +241,7 @@ def setup_status() -> dict[str, Any]:
 @reported
 def list_models() -> dict[str, Any]:
     """Every model in agents.json: id, label, runner, model id, billing, enabled, panel (default reviewers), default, last test."""
-    import models
+    from prose_quorum import models
     return {"models": models.listing(), "runners": list(models.RUNNERS)}
 
 
@@ -250,7 +252,7 @@ def add_model(id: str, runner: str, model: str | None = None, label: str | None 
     """Add a model. runner: claude | claude-acp | codex | pi | gemini | custom. model: the runner's model id
     (codex: gpt-6.2-sol; pi: an OpenRouter id such as deepseek/deepseek-flash-latest). cmd only for custom.
     The command, billing and parser are filled in. Gemini models start off (no prepaid credit). Test it with test_model."""
-    import models
+    from prose_quorum import models
     models.add(id, runner, model, label, cmd)
     return {"models": models.listing()}
 
@@ -261,7 +263,7 @@ def update_model(id: str, enabled: bool | None = None, panel: bool | None = None
                  label: str | None = None, model: str | None = None) -> dict[str, Any]:
     """Change one model: turn it on or off, add it to or drop it from the panel (the default reviewers),
     make it the default (default=true), rename it, or point it at another model id (the command is rebuilt)."""
-    import models
+    from prose_quorum import models
     models.update(id, enabled=enabled, panel=panel, default=default, label=label, model=model)
     return {"models": models.listing()}
 
@@ -270,7 +272,7 @@ def update_model(id: str, enabled: bool | None = None, panel: bool | None = None
 @reported
 def remove_model(id: str) -> dict[str, Any]:
     """Delete a model from agents.json (the previous file is backed up as agents.json.bak-<time>)."""
-    import models
+    from prose_quorum import models
     models.remove(id)
     return {"models": models.listing()}
 
@@ -279,12 +281,12 @@ def remove_model(id: str) -> dict[str, Any]:
 @reported
 def test_model(id: str) -> dict[str, Any]:
     """Send one short prompt to a model: {ok, seconds, cost?, error?}. Logged to usage like any call; costs a fraction of a cent on API models."""
-    import models
+    from prose_quorum import models
     return models.test(id)
 
 
 def consensus_rules():
-    import consensus
+    from prose_quorum import consensus
     return consensus.RULES
 
 

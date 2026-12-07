@@ -23,7 +23,7 @@ import unicodedata
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-root = Path(__file__).parent
+root = Path(__file__).resolve().parent.parent  # the checkout
 DOCS = root / "data/docs"
 SAFE = re.compile(r"^[\w-]{1,64}$")
 WORD = re.compile(r"\w+", re.UNICODE)

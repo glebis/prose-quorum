@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import shape
+from prose_quorum import shape
 
 ROOT = Path(__file__).resolve().parent.parent
 

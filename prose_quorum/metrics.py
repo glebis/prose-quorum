@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """Deterministic prose metrics for EN/RU pages.
 
-Usage: python3 metrics.py data/mentoring.en.md data/mentoring.ru.md > out/metrics.json
+Usage: python3 -m prose_quorum.metrics data/mentoring.en.md data/mentoring.ru.md > out/metrics.json
 
 Each sentence gets rule flags with character offsets, so the viewer can
 highlight exactly what triggered. These are *candidates*, not verdicts:
 the judge layer (annotations.*.json) decides which ones matter.
 """
+if __package__ in (None, ""):  # run as a script (python prose_quorum/x.py): make the package importable
+    import sys as _sys, pathlib as _pl
+    _sys.path.insert(0, str(_pl.Path(__file__).resolve().parent.parent))
 import json
 import re
 import statistics

@@ -7,6 +7,9 @@
   shape.py manifest [--pool data/pool]     # record sha1 + word count of every pool page
   shape.py selftest
 """
+if __package__ in (None, ""):  # run as a script (python prose_quorum/x.py): make the package importable
+    import sys as _sys, pathlib as _pl
+    _sys.path.insert(0, str(_pl.Path(__file__).resolve().parent.parent))
 import argparse
 import hashlib
 import json
@@ -17,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).resolve().parent.parent  # the checkout
 QFILE = ROOT / "data" / "shape-questions.json"
 FEAT_DIR = ROOT / "data" / "pool" / "features"          # Claude's answers (the original reader)
 EXTRACTOR_FILE = ROOT / "data" / "pool" / "extractor.json"
@@ -38,7 +41,7 @@ def feat_dir(agent=None):
 
 def strip_frontmatter(text):
     try:
-        from metrics import strip_frontmatter as sf
+        from prose_quorum.metrics import strip_frontmatter as sf
         return sf(text)
     except Exception:
         return text.split("---", 2)[2].strip() if text.startswith("---") else text
@@ -65,7 +68,7 @@ def parse_json_obj(text):
 
 
 def ask(agent, prompt, timeout=600, purpose="shape"):
-    from acp import ask_agent
+    from prose_quorum.acp import ask_agent
     return ask_agent(agent, prompt, purpose=purpose, timeout=timeout)
 
 
@@ -281,7 +284,7 @@ def rarity_scores(Xpool, Xtargets, k, cols=None):
 # ---------- rarity command ----------
 MANIFEST_HEADER = ("# Pool manifest: one row per pool page. Features are looked up by sha1, so scoring works\n"
                    "# without the page texts (the human pages are third-party and not in the repo; see\n"
-                   "# skills/pool-fetch). Rebuild with: python3 shape.py manifest\n")
+                   "# skills/pool-fetch). Rebuild with: python3 -m prose_quorum.shape manifest\n")
 
 
 def read_manifest(pool):

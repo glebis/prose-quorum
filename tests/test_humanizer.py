@@ -5,7 +5,7 @@ Run: python3 -m unittest tests.test_humanizer -v
 import re
 import unittest
 
-from humanizer.lint import _doc_view, _word_end, lint_text, verdict
+from prose_quorum.humanizer.lint import _doc_view, _word_end, lint_text, verdict
 
 
 class Anchoring(unittest.TestCase):

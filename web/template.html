@@ -2399,9 +2399,9 @@ const lensesFor = lang => AG.lenses.filter(l => !l.lang || l.lang === lang);
 function reviewHTML(where = 'focus') {   // one control for Focus mode and for the main bar / empty state
   const main = where !== 'focus', lens = F.on ? F.lang : vis()[0];
   if (AG.lens && !lensesFor(lens).some(l => l.id === AG.lens)) AG.lens = '';
-  if (store.mode !== 'disk') return `<div class="grp frev"><button type="button" class="btn go" disabled title="Needs the local server: run python3 serve.py and open http://127.0.0.1:8765/">Review</button></div>`;
+  if (store.mode !== 'disk') return `<div class="grp frev"><button type="button" class="btn go" disabled title="Needs the local server: run python3 -m prose_quorum.serve and open http://127.0.0.1:8765/">Review</button></div>`;
   const auditBtn = lens === 'ru' ? `<button type="button" class="btn" data-fdetect title="Read the text with humanizer-ru's rules and show every finding; nothing is rewritten or recorded">Audit</button>` : '';
-  if (!AG.agents.length) return main ? `<div class="grp frev"><button type="button" class="btn go" disabled>Review</button>${auditBtn}<span class="msg">loading models…</span></div>` : `<div class="grp frev">${auditBtn}<span class="msg" title="python3 serve.py">agents: run serve.py</span></div>`;
+  if (!AG.agents.length) return main ? `<div class="grp frev"><button type="button" class="btn go" disabled>Review</button>${auditBtn}<span class="msg">loading models…</span></div>` : `<div class="grp frev">${auditBtn}<span class="msg" title="python3 -m prose_quorum.serve">agents: run serve.py</span></div>`;
   // Audit needs no model, so it stays available in the branch above, where Review is still loading.
   const sel = AG.agents.find(a => a.id === AG.agent) || AG.agents[0], label = sel.label, failed = testFailed(sel);
   const tip = failed ? `${label}'s last test failed: ${testShort(sel.test.error)} Open Models to set it up.`
@@ -2420,7 +2420,7 @@ function mainReviewHTML() {
   const disk = store.mode === 'disk', ready = disk && AG.agents.length, lens = vis()[0];
   const sel = ready ? (AG.agents.find(a => a.id === AG.agent) || AG.agents[0]) : null;
   const label = sel ? sel.label : '', failed = testFailed(sel);
-  const tip = !disk ? 'Needs the local server: run python3 serve.py and open http://127.0.0.1:8765/'
+  const tip = !disk ? 'Needs the local server: run python3 -m prose_quorum.serve and open http://127.0.0.1:8765/'
     : !ready ? 'Loading models…'
     : failed ? `${label}'s last test failed: ${testShort(sel.test.error)} Open Models to set it up.`
     : `Ask ${label} to review the current text; remarks show up as highlights`;
@@ -2491,7 +2491,7 @@ async function runDetect() {
   } catch (e) {
     if (seq !== DETECT_SEQ[lang]) return;
     msg.className = 'msg err'; msg.textContent = String(e.message || e);
-    out.innerHTML = '<p class="cap">The server did not answer. Audit needs the local server: python3 serve.py.</p>';
+    out.innerHTML = '<p class="cap">The server did not answer. Audit needs the local server: python3 -m prose_quorum.serve.</p>';
     return;
   }
   msg.textContent = '';
@@ -2632,7 +2632,7 @@ if (META) {
   document.querySelector('h1').textContent = META.title || 'Untitled text';
 }
 function setupDocUI() {
-  if (noServer()) for (const id of ['newdoc', 'docs']) { const b = $(id); b.disabled = true; b.title = 'Needs the local server: run python3 serve.py and open http://127.0.0.1:8765/' }
+  if (noServer()) for (const id of ['newdoc', 'docs']) { const b = $(id); b.disabled = true; b.title = 'Needs the local server: run python3 -m prose_quorum.serve and open http://127.0.0.1:8765/' }
   const sv = $('savefile'); sv.hidden = !(META && META.path && !noServer());
   if (!sv.hidden) sv.title = 'Write the edited text back to ' + META.path;
 }

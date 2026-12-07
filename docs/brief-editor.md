@@ -1,5 +1,7 @@
 # Brief: open any text in the editor (paste, CLI/MCP, save, download)
 
+> Written before the code moved into packages: the modules named here now live in `prose_quorum/`, the pages in `web/`, and `annotations.json` in `data/`.
+
 Written 2026-11-25 at the end of the experiments session, for a fresh session to build.
 
 ## What the user asked for
@@ -62,7 +64,7 @@ API, so the browser and agents see one store. Register it in `.mcp.json` for thi
    disk is copied to `data/docs/<id>/backups/<YYYYMMDD-HHMMSS>.<lang>.md`. Documents without a source file
    (pasted, MCP text) have no write-back: Download only. The UI confirmation names the path.
 2. **MCP: local stdio server on MCP "2.0"**, i.e. protocol revision 2026-07-28 via the official Python SDK v2
-   (`mcp>=2,<3`). The system Python has mcp 1.26, so the server runs as `uv run --with "mcp>=2,<3" python mcp_server.py`.
+   (`mcp>=2,<3`). The system Python has mcp 1.26, so the server runs as `uv run --with "mcp>=2,<3" python -m prose_quorum.mcp_server`.
 3. **Pasted documents are kept, with a cleanup feature**: delete one document, and a cleanup that lists
    documents not opened for N days (dry run first, then delete). Deleting moves files to the macOS Trash (`trash`), never `rm`.
 

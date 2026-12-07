@@ -2,7 +2,7 @@
   "mcpServers": {
     "prose-quorum": {
       "command": "uv",
-      "args": ["run", "--with", "mcp>=2,<3", "python", "mcp_server.py"]
+      "args": ["run", "--with", "mcp>=2,<3", "--with", "numpy", "python", "-m", "prose_quorum.mcp_server"]
     }
   }
 }

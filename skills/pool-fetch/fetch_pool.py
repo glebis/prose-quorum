@@ -7,7 +7,7 @@
 
 The human pages are other people's writing, so the repo ships only their URL index
 (data/pool/human/INDEX.tsv) and the structural features read from them. This script
-rebuilds the texts locally, for re-extraction, new rewrites ("shape.py mirror") or reading.
+rebuilds the texts locally, for re-extraction, new rewrites ("python3 -m prose_quorum.shape mirror") or reading.
 
   uv run skills/pool-fetch/fetch_pool.py                 # all pages, archived snapshot
   uv run skills/pool-fetch/fetch_pool.py --only gkiser   # one page (repeatable)
@@ -53,7 +53,7 @@ def read_manifest(repo):
 
 
 def body_of(text):
-    """Text without front matter, stripped: the same text shape.py hashes."""
+    """Text without front matter, stripped: the same text prose_quorum/shape.py hashes."""
     if text.startswith("---"):
         parts = text.split("---", 2)
         if len(parts) == 3:
@@ -220,8 +220,8 @@ def main():
     print(", ".join(f"{k} {v}" for k, v in counts.items() if v))
     if counts["differs"]:
         print("Scoring still uses the stored features (looked up by the manifest's sha1). To re-read a "
-              "page that differs: python3 shape.py extract data/pool/human/<slug>.en.md, then "
-              "python3 shape.py manifest.")
+              "page that differs: python3 -m prose_quorum.shape extract data/pool/human/<slug>.en.md, then "
+              "python3 -m prose_quorum.shape manifest.")
     return 1 if counts["failed"] else 0
 
 

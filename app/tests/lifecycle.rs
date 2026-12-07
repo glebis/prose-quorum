@@ -14,8 +14,9 @@ use support::{fake_server, serve_body};
 
 fn repo_with_py(dir: &tempdir::Dir, mtime: f64) -> PathBuf {
     let repo = dir.path().to_path_buf();
-    std::fs::write(repo.join("serve.py"), "print('hi')\n").unwrap();
-    support::set_mtime(&repo.join("serve.py"), mtime);
+    std::fs::create_dir_all(repo.join("prose_quorum")).unwrap();
+    std::fs::write(repo.join("prose_quorum/serve.py"), "print('hi')\n").unwrap();
+    support::set_mtime(&repo.join("prose_quorum/serve.py"), mtime);
     repo
 }
 
@@ -87,9 +88,9 @@ fn unreachable_is_unknown() {
 fn newest_py_ignores_other_extensions() {
     let dir = tempdir::Dir::new("newest");
     let repo = repo_with_py(&dir, 1_000.0);
-    std::fs::write(repo.join("notes.md"), "x").unwrap();
-    support::set_mtime(&repo.join("notes.md"), 5_000.0);
-    assert!((newest_py(&repo) - 1_000.0).abs() < 1.0);
+    std::fs::write(repo.join("prose_quorum/notes.md"), "x").unwrap();
+    support::set_mtime(&repo.join("prose_quorum/notes.md"), 5_000.0);
+    assert!((newest_py(&repo.join("prose_quorum")) - 1_000.0).abs() < 1.0);
 }
 
 #[test]
@@ -168,7 +169,7 @@ fn two_starters_leave_one_server() {
 #[test]
 fn a_server_that_takes_a_moment_to_listen_is_waited_for() {
     // The spawn path, end to end: a server that needs a moment must not be
-    // declared failed. ensure_running runs `$python <repo>/serve.py <port>`, so
+    // declared failed. ensure_running runs `$python <repo>/prose_quorum/serve.py <port>`, so
     // "python" here is a shell script that ignores its arguments, waits, then
     // answers the health route itself.
     let dir = tempdir::Dir::new("slow");
@@ -293,8 +294,9 @@ fn a_python_command_with_arguments_is_split_rather_than_looked_up_as_one_path() 
         repo.to_string_lossy()
     );
     let _reaper = support::Reaper::new(repo.join("server.pid"));
-    std::fs::write(repo.join("serve.py"), answerer(port, &body, &repo.join("server.pid"))).unwrap();
-    support::set_mtime(&repo.join("serve.py"), 0.0);
+    std::fs::create_dir_all(repo.join("prose_quorum")).unwrap();
+    std::fs::write(repo.join("prose_quorum/serve.py"), answerer(port, &body, &repo.join("server.pid"))).unwrap();
+    support::set_mtime(&repo.join("prose_quorum/serve.py"), 0.0);
     let cfg = cfg_with_python(repo, port, PathBuf::from(format!("{} --ignored-flag", script.display())));
     let state = ensure_running(&cfg);
     assert!(
@@ -324,16 +326,17 @@ fn restart_stops_this_checkouts_stale_server_and_starts_a_fresh_one() {
     );
     let pidfile = repo.join("server.pid");
     let _reaper = support::Reaper::new(pidfile.clone());
-    std::fs::write(repo.join("serve.py"), answerer(port, &body, &pidfile)).unwrap();
-    support::set_mtime(&repo.join("serve.py"), 1_000.0);
+    std::fs::create_dir_all(repo.join("prose_quorum")).unwrap();
+    std::fs::write(repo.join("prose_quorum/serve.py"), answerer(port, &body, &pidfile)).unwrap();
+    support::set_mtime(&repo.join("prose_quorum/serve.py"), 1_000.0);
     let mut old = std::process::Command::new("/usr/bin/python3")
-        .arg(repo.join("serve.py"))
+        .arg(repo.join("prose_quorum/serve.py"))
         .arg(port.to_string())
         .spawn()
         .unwrap();
     wait_for_health(port);
     // The code on disk moves on after the server started.
-    support::set_mtime(&repo.join("serve.py"), 2_000.0);
+    support::set_mtime(&repo.join("prose_quorum/serve.py"), 2_000.0);
     let cfg = cfg_with_python(repo, port, PathBuf::from("/usr/bin/python3"));
     assert!(matches!(
         evaluate(&cfg.base(), &cfg),

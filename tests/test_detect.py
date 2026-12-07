@@ -4,7 +4,7 @@ Run: python3 -m unittest tests.test_detect -v
 """
 import unittest
 
-from humanizer.lint import _family, detect, lint_text
+from prose_quorum.humanizer.lint import _family, detect, lint_text
 
 # A text a tool has been through: sentences of one length, paragraphs cut to one size, no vocabulary
 # markers and no ban anywhere. Two *different* signals fire (rhythm and paragraph shape) and nothing
@@ -86,7 +86,7 @@ class Families(unittest.TestCase):
         # Pinned one by one, not "in some family": `_family` defaults to `marker`, so a renamed or
         # new upstream rule would land there silently and the hint would stop firing, with no test
         # failing. The default is exactly why this table has to be explicit.
-        from humanizer.lint import UP
+        from prose_quorum.humanizer.lint import UP
         want = {
             "23 длинное тире": "marker", "23 мат-знаки": "marker",
             "13 негативный параллелизм": "marker", "27 рубленый драматизм": "marker",

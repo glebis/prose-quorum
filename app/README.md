@@ -33,7 +33,7 @@ Configuration, all optional:
 
 | variable | default | meaning |
 | --- | --- | --- |
-| `PROSE_REPO` | the checkout this was built from | where `serve.py` lives |
+| `PROSE_REPO` | the checkout this was built from | the checkout; the server is `prose_quorum/serve.py` in it |
 | `PROSE_PYTHON` | `/usr/bin/env python3` | interpreter that runs the server |
 | `PROSE_HOTKEY` | `ctrl+alt+cmd+KeyV` | the clipboard shortcut |
 

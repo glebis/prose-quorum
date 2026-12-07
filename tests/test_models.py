@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-import models  # noqa: E402
+from prose_quorum import models  # noqa: E402
 
 BASE = {
     "claude": {"label": "Claude", "cmd": ["./.acp/node_modules/.bin/claude-agent-acp"], "billing": "subscription"},

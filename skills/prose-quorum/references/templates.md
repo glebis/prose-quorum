@@ -18,7 +18,7 @@ You are reviewing one page of the author's own writing...
 | `label` | no | name shown in the viewer; defaults to the filename |
 | `categories` | **yes** | allowed `cat` values for an item; missing file raises `frontmatter needs categories: [...]` |
 | `max_items` | no | how many items a model may return; defaults to 12 |
-| `agent` | no | pin the template to one agent instead of the `--agents` list (`templates/jargon.md` pins `pi-deepseek-flash`) |
+| `agent` | no | pin the template to one agent instead of the `--agents` list (`data/templates/jargon.md` pins `pi-deepseek-flash`) |
 | `lang` | no | restrict to `en` or `ru` |
 
 In the body, `{categories}` expands to the category list and `{max_items}` to the cap.
@@ -40,7 +40,7 @@ In the body, `{categories}` expands to the category list and `{max_items}` to th
 
 ## A lens
 
-A lens adds a second reader's standards on top of the template. `--lens medical-ru` reads `lenses/medical-ru.md`:
+A lens adds a second reader's standards on top of the template. `--lens medical-ru` reads `data/lenses/medical-ru.md`:
 
 ```markdown
 ---
@@ -52,7 +52,7 @@ Your standards:
 - Accuracy before elegance...
 ```
 
-`label` and `lang` behave as above. `glossary` names a file in `glossaries/` (without the `.tsv`), whose rows are appended to the prompt.
+`label` and `lang` behave as above. `glossary` names a file in `data/glossaries/` (without the `.tsv`), whose rows are appended to the prompt.
 
 Glossary format — tab-separated, `#` starts a comment:
 

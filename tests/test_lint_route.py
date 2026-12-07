@@ -26,7 +26,7 @@ class LintRoute(unittest.TestCase):
     def setUpClass(cls):
         cls.port = free_port()
         cls.proc = subprocess.Popen(
-            [sys.executable, str(ROOT / "serve.py"), str(cls.port)],
+            [sys.executable, str(ROOT / "prose_quorum" / "serve.py"), str(cls.port)],
             cwd=str(ROOT), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )
         deadline = time.time() + 15

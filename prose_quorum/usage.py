@@ -15,8 +15,11 @@ cost_source    reported   the provider/agent returned a price (Claude via ACP, O
 billing        api            pay-per-use: the cost is money spent
                subscription   covered by a plan (Claude Pro, ChatGPT): the cost is the API-equivalent price
 
-    python3 usage.py [--since 2026-11-25] [--by agent|purpose|day|model]
+    python3 -m prose_quorum.usage [--since 2026-11-25] [--by agent|purpose|day|model]
 """
+if __package__ in (None, ""):  # run as a script (python prose_quorum/x.py): make the package importable
+    import sys as _sys, pathlib as _pl
+    _sys.path.insert(0, str(_pl.Path(__file__).resolve().parent.parent))
 import argparse
 import json
 import threading
@@ -24,9 +27,9 @@ from collections import defaultdict
 from datetime import date, datetime, timezone
 from pathlib import Path
 
-ROOT = Path(__file__).parent
+ROOT = Path(__file__).resolve().parent.parent  # the checkout
 LOG = ROOT / "usage" / "usage.jsonl"
-PRICES = ROOT / "prices.json"
+PRICES = ROOT / "data/prices.json"
 _lock = threading.Lock()
 SESSION = []   # calls made by this process (prose.py prints their total)
 TAG = None     # set by a caller (experiment.py) to attribute calls; one operation at a time per process

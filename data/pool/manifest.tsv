@@ -1,6 +1,6 @@
 # Pool manifest: one row per pool page. Features are looked up by sha1, so scoring works
 # without the page texts (the human pages are third-party and not in the repo; see
-# skills/pool-fetch). Rebuild with: python3 shape.py manifest
+# skills/pool-fetch). Rebuild with: python3 -m prose_quorum.shape manifest
 path	group	sha1	words
 human/academiccoach.en.md	human	28cb991e7658a8930dbdb578bd31fa8def56cf32	1035
 human/alexishaselberger.en.md	human	f92855fc99ce96df49f3197a9006b85cd1343ecd	2265

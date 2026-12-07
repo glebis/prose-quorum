@@ -11,7 +11,7 @@ prose-quorum scores a page's structure against a pool of human-written service p
 - `data/pool/manifest.tsv`: the sha1 and word count of every pool page
 - `data/pool/features*/`: the structural answers each reader model gave for those pages
 
-Scoring (`prose.py shape`, `--diagnose`, the viewer's Shape panel) works without the texts, because features are looked up by the manifest's sha1. Fetch the texts only when you need them: to re-run `shape.py extract` with a new reader model, to generate new rewrites with `shape.py mirror`, to run `experiment.py`, or to read a "nearest human page" from a diagnosis.
+Scoring (`prose.py shape`, `--diagnose`, the viewer's Shape panel) works without the texts, because features are looked up by the manifest's sha1. Fetch the texts only when you need them: to re-run `python3 -m prose_quorum.shape extract` with a new reader model, to generate new rewrites with `python3 -m prose_quorum.shape mirror`, to run `python3 -m prose_quorum.experiment`, or to read a "nearest human page" from a diagnosis.
 
 ## Run it
 
@@ -30,8 +30,8 @@ python3 skills/pool-fetch/fetch_pool.py --check   # on disk vs manifest, no netw
 Each page prints `fetched`, and `[text differs from the pooled version]` when the extracted text is not byte-identical to what the features were read from. That is expected: small extraction differences don't matter for scoring, which keeps using the stored features. If you want features for the text you now have, re-read and re-record:
 
 ```bash
-python3 shape.py extract data/pool/human/<slug>.en.md
-python3 shape.py manifest
+python3 -m prose_quorum.shape extract data/pool/human/<slug>.en.md
+python3 -m prose_quorum.shape manifest
 ```
 
 A `FAILED` line means the snapshot is gone or the request was refused. Try `--live`, or drop the row.
@@ -39,5 +39,5 @@ A `FAILED` line means the snapshot is gone or the request was refused. Try `--li
 ## Rules
 
 - The fetched texts are gitignored. Never commit them, quote them at length, or publish them: they are third-party writing kept locally for analysis.
-- The AI rewrites of these pages (`data/pool/ai/`) and the briefs they were written from (`data/pool/briefs/`) are gitignored for the same reason, except those for the author's own page (`mentoring`). Regenerate them with `python3 shape.py mirror data/pool/human/<slug>.en.md --agents claude --n 1` once the human page is on disk.
-- To add your own reference page, put it in `data/pool/human/`, add a row to `INDEX.tsv`, run `shape.py extract` on it, then `shape.py manifest`.
+- The AI rewrites of these pages (`data/pool/ai/`) and the briefs they were written from (`data/pool/briefs/`) are gitignored for the same reason, except those for the author's own page (`mentoring`). Regenerate them with `python3 -m prose_quorum.shape mirror data/pool/human/<slug>.en.md --agents claude --n 1` once the human page is on disk.
+- To add your own reference page, put it in `data/pool/human/`, add a row to `INDEX.tsv`, run `python3 -m prose_quorum.shape extract` on it, then `python3 -m prose_quorum.shape manifest`.

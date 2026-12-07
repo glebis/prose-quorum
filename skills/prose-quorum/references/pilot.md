@@ -1,6 +1,6 @@
 # Pilot: what each rule does to meaning
 
-4 pool rewrites × 8 arms = 32 cells, in `experiments/pilot/`. Each cell rewrote one page under one arm and kept the text; `meanings` holds per-judge 1–5 scores. Codex Sol re-judged every cell and is the stricter judge (lower on 13 of 21 shared cells, never higher), so its score is the one quoted here.
+4 pool rewrites × 8 arms = 32 cells, run locally with `python3 -m prose_quorum.experiment` (the cells are not shipped: they edit third-party pages). Each cell rewrote one page under one arm and kept the text; `meanings` holds per-judge 1–5 scores. Codex Sol re-judged every cell and is the stricter judge (lower on 13 of 21 shared cells, never higher), so its score is the one quoted here.
 
 | Arm | Meaning (median of 4) | Scores | Fixes applied per text |
 |---|---|---|---|

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Local server for the lens: the viewer plus an append-only edit history on disk.
 
-python3 serve.py [port]   ->  http://127.0.0.1:8765/
+python3 -m prose_quorum.serve [port]   ->  http://127.0.0.1:8765/
 
 GET  /api/agents                  -> {agents, templates}   (enabled entries of agents.json, templates/*.md)
 GET  /models                      -> the Models page (models.html): edit agents.json, first-run setup (?setup=1)
@@ -37,10 +37,13 @@ POST /api/docs/cleanup {days, dry_run} -> {would_delete|deleted: [meta...]}
 POST /api/history {doc, event, text}
      appends the event and writes the current text to out/edited/<doc>.<lang>.md
      (store documents: data/docs/<id>/history.jsonl and edited.<lang>.md; see docstore),
-     so `python3 build.py out/edited/mentoring.en.md` re-measures your edits.
+     so `python3 -m prose_quorum.build out/edited/mentoring.en.md` re-measures your edits.
 
 Stand-in for the Tauri backend: these two routes become two Tauri commands.
 """
+if __package__ in (None, ""):  # run as a script (python prose_quorum/x.py): make the package importable
+    import sys as _sys, pathlib as _pl
+    _sys.path.insert(0, str(_pl.Path(__file__).resolve().parent.parent))
 import json
 import os
 import re
@@ -51,9 +54,9 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-import docstore
+from prose_quorum import docstore
 
-root = Path(__file__).parent
+root = Path(__file__).resolve().parent.parent  # the checkout
 HIST, EDITED = root / "history", root / "out/edited"
 SAFE = re.compile(r"^[\w-]{1,64}\Z")
 
@@ -69,7 +72,7 @@ STARTED = time.time()
 # Frozen at import, like STARTED: this must describe the code THIS process is
 # running, not the code on disk now. Computed per request it would always match
 # disk, and the app's "started before serve.py changed" check could never fire.
-CODE_MTIME = max(p.stat().st_mtime for p in root.glob("*.py"))
+CODE_MTIME = max(p.stat().st_mtime for p in (root / "prose_quorum").glob("*.py"))
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -226,7 +229,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(404, {"error": "no such document"})
             return self._json(200, {"meta": meta, "text": docstore.current_text(doc)})
         elif u.path in ("/experiments", "/experiments.html"):
-            body = (root / "experiments.html").read_text().replace("/*__UI__*/", (root / "ui.css").read_text()).encode()
+            body = (root / "web/experiments.html").read_text().replace("/*__UI__*/", (root / "web/ui.css").read_text()).encode()
             self._html(200, body)
             return
         elif u.path == "/api/experiments":
@@ -238,20 +241,20 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(404, {"error": "no such experiment"})
             if text:
                 return self._json(200, self._experiment_text(name, text))
-            import experiment
+            from prose_quorum import experiment
             return self._json(200, experiment.summary(name))
         elif u.path in ("/models", "/models.html"):
-            body = (root / "models.html").read_text().replace("/*__UI__*/", (root / "ui.css").read_text()).encode()
+            body = (root / "web/models.html").read_text().replace("/*__UI__*/", (root / "web/ui.css").read_text()).encode()
             return self._html(200, body)
         elif u.path == "/api/models":
-            import models
+            from prose_quorum import models
             return self._json(200, models.listing())
         elif u.path == "/api/setup":
-            import models
+            from prose_quorum import models
             return self._json(200, models.setup_status())
         elif u.path == "/api/agents":
-            from acp import agents
-            from review import lenses, templates
+            from prose_quorum.acp import agents
+            from prose_quorum.review import lenses, templates
             return self._json(200, {"lenses": [{"id": k, "label": v["label"], "lang": v["lang"]} for k, v in lenses().items()],"agents": [{"id": k, "label": v["label"], "panel": v["panel"], "default": v["default"]} for k, v in agents().items() if v["enabled"]],
                                     "templates": [{"id": k, "label": v["label"], "agent": v["meta"].get("agent")} for k, v in templates().items()]})
         elif u.path == "/api/reviews":
@@ -285,7 +288,7 @@ class Handler(SimpleHTTPRequestHandler):
         render() bakes the current template and ui.css with the same payload build.py writes;
         write=False keeps the page load from rewriting out/metrics.json and out/clean/.
         """
-        import build
+        from prose_quorum import build
         files = [root / "data/mentoring.en.md", root / "data/mentoring.ru.md"]
         files = [f for f in files if f.exists()]
         if not files:
@@ -300,7 +303,7 @@ class Handler(SimpleHTTPRequestHandler):
             body = b"<!doctype html><meta charset=utf-8><title>Not found</title><p>No such document. <a href=\"/\">Back</a></p>"
             code = 404
         else:
-            import build
+            from prose_quorum import build
             with tempfile.TemporaryDirectory() as d:
                 f = Path(d) / f"{doc_id}.{meta['lang']}.md"
                 f.write_text(docstore.current_text(doc_id))
@@ -353,7 +356,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _models_api(self, path):
         """Model list edits (models.py validates and backs up). No route here ever takes or returns a key."""
-        import models
+        from prose_quorum import models
         b = self._body()
         if b is None:
             return
@@ -423,8 +426,8 @@ class Handler(SimpleHTTPRequestHandler):
         return self._json(200, {"ok": True})
 
     def _consortium(self):
-        from acp import agents
-        from review import consortium, lenses, templates
+        from prose_quorum.acp import agents
+        from prose_quorum.review import consortium, lenses, templates
         body = self._body()
         if body is None:
             return
@@ -438,7 +441,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _shape(self):
         """Structural rarity of the working text against data/pool (3 extraction passes per new text, then cached)."""
-        from shape import score_text
+        from prose_quorum.shape import score_text
         body = self._body()
         if body is None:
             return
@@ -460,7 +463,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _experiment_text(self, name, tid):
         """One test text: the AI original, the human original, and every arm's output (for the side-by-side view)."""
-        import experiment
+        from prose_quorum import experiment
         d = root / "experiments" / name
         spec = json.loads((d / "spec.json").read_text())
         src = next((t for t in spec["texts"] if experiment.text_id(t) == tid), None)
@@ -492,7 +495,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _diagnose(self):
         """Which structural choices of this text are AI-typical in data/pool (shape.diagnose_text)."""
-        from shape import diagnose_text
+        from prose_quorum.shape import diagnose_text
         body = self._body()
         if body is None:
             return
@@ -506,7 +509,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _structure_suggest(self):
         """Draft one structural edit for one flagged choice; the viewer shows it, the author decides."""
-        from shape import suggest_structural_edit
+        from prose_quorum.shape import suggest_structural_edit
         body = self._body()
         if body is None:
             return
@@ -525,7 +528,7 @@ class Handler(SimpleHTTPRequestHandler):
         Never returns a fix — the linter finds, the author fixes. Non-Russian is
         skipped rather than run, because every rule here is Russian-specific.
         """
-        from humanizer.lint import lint_text
+        from prose_quorum.humanizer.lint import lint_text
         body = self._body()
         if body is None:
             return
@@ -540,7 +543,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _detect(self):
         """The same gate, plus the over-correction hint. Still read-only: no rewrite, no event."""
-        from humanizer.lint import detect
+        from prose_quorum.humanizer.lint import detect
         body = self._body()
         if body is None:
             return
@@ -554,7 +557,7 @@ class Handler(SimpleHTTPRequestHandler):
     def _evaluate(self):
         """Quick read of any text, no document needed: pipeline.evaluate(mode="quick"). Local metrics only,
         no model calls, nothing stored. The native app's check shortcut uses it."""
-        import pipeline
+        from prose_quorum import pipeline
         body = self._body()
         if body is None:
             return
@@ -569,7 +572,7 @@ class Handler(SimpleHTTPRequestHandler):
     def _metrics(self):
         """Re-measure the working text with the same metrics.analyse() build.py uses."""
         import tempfile
-        from metrics import analyse
+        from prose_quorum.metrics import analyse
         body = self._body()
         if body is None:
             return
@@ -584,8 +587,8 @@ class Handler(SimpleHTTPRequestHandler):
         return self._json(200, out)
 
     def _review(self):
-        from acp import ACPError, agents
-        from review import lenses, review, templates
+        from prose_quorum.acp import ACPError, agents
+        from prose_quorum.review import lenses, review, templates
         body = self._body()
         if body is None:
             return

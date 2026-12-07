@@ -64,7 +64,7 @@ python3 prose.py open draft.md                          # the browser editor
 `.mcp.json` registers the server for Claude Code in this folder. For other clients:
 
 ```json
-{ "command": "uv", "args": ["run", "--with", "mcp>=2,<3", "python", "/path/to/prose-quorum/mcp_server.py"] }
+{ "command": "uv", "args": ["run", "--with", "mcp>=2,<3", "--with", "numpy", "python", "/path/to/prose-quorum/prose_quorum/mcp_server.py"] }
 ```
 
 ### As an agent skill
@@ -89,20 +89,24 @@ The sample document is the author's own mentoring page (`data/mentoring.en.md`, 
 
 | path | what |
 |---|---|
-| `prose.py` | CLI entry point |
-| `metrics.py` | mechanical measures: rhythm, triads, intensifiers, repetition |
-| `consensus.py` | consensus rules and clustering |
-| `review.py`, `acp.py` | model fan-out, prompts, parsing |
-| `shape.py`, `data/shape-questions.*` | structural questions, rarity and diagnosis |
-| `pipeline.py`, `mcp_server.py` | clean/evaluate pipeline and MCP tools |
-| `serve.py`, `template.html`, `models.html` | browser editor and model settings |
-| `templates/`, `lenses/`, `glossaries/` | review templates (de-AI, jargon) and lenses |
-| `humanizer/` | Russian linter (humanizer-ru submodule) |
+| `prose.py` | CLI entry point (`python3 prose.py`) |
+| `agents.json` | the models you review with (edit at `/models` or with `prose.py models`) |
+| `prose_quorum/` | the Python package |
+| `prose_quorum/metrics.py` | mechanical measures: rhythm, triads, intensifiers, repetition |
+| `prose_quorum/consensus.py` | consensus rules and clustering |
+| `prose_quorum/review.py`, `acp.py`, `models.py` | model fan-out, prompts, parsing, model settings |
+| `prose_quorum/shape.py` | structural questions, rarity and diagnosis |
+| `prose_quorum/pipeline.py`, `mcp_server.py` | clean/evaluate pipeline and MCP tools |
+| `prose_quorum/serve.py`, `docstore.py`, `build.py` | browser editor server and document store |
+| `prose_quorum/humanizer/` | Russian linter (humanizer-ru submodule) |
+| `web/` | editor, models and experiments pages |
+| `data/templates/`, `data/lenses/`, `data/glossaries/` | review templates (de-AI, jargon), lenses, glossaries |
+| `data/pool/`, `data/shape-questions.*` | reference pool index, features and the structural questions |
 | `app/` | Mac app (Rust) |
 | `skills/` | agent skills: `prose-quorum`, `pool-fetch` |
 | `docs/brief-editor.md` | document store, editor, CLI and MCP internals |
 
-Run the tests with `python3 -m unittest discover -s tests -t .`.
+Modules also run on their own, for example `python3 -m prose_quorum.shape selftest`. Run the tests with `python3 -m unittest discover -s tests -t .`.
 
 ## Credits
 

@@ -77,8 +77,13 @@ impl Config {
         format!("http://127.0.0.1:{}", self.port)
     }
 
+    /// The Python package the server and its modules live in.
+    pub fn code_dir(&self) -> PathBuf {
+        self.repo.join("prose_quorum")
+    }
+
     pub fn serve_py(&self) -> PathBuf {
-        self.repo.join("serve.py")
+        self.code_dir().join("serve.py")
     }
 
     pub fn log_path(&self) -> PathBuf {
@@ -132,7 +137,7 @@ fn default_python() -> PathBuf {
     }
 }
 
-/// Newest `.py` in the checkout — what a running server's `code_mtime` is compared against.
+/// Newest `.py` in `dir` (the checkout's `prose_quorum/`) — what a running server's `code_mtime` is compared against.
 pub fn newest_py(repo: &Path) -> f64 {
     std::fs::read_dir(repo)
         .map(|d| {
@@ -172,7 +177,7 @@ fn judge(h: Health, cfg: &Config) -> ServerState {
     }
     // A whole-file mtime comparison is enough: the question is "was this
     // process started before the code it is running", not "which line changed".
-    if h.code_mtime + 0.5 < newest_py(&cfg.repo) {
+    if h.code_mtime + 0.5 < newest_py(&cfg.code_dir()) {
         return ServerState::Stale {
             health: Some(h),
             why: Stale::OlderCode,
