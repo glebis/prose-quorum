@@ -571,15 +571,23 @@ def _model_table(rows):
 
 def cmd_models(a):
     from prose_quorum import models
+    from prose_quorum.acp import ACPError
     x = a.args
     def need(n):
         if len(x) < n:
             raise SystemExit(f"models {a.action}: needs {n} argument(s); see prose.py models -h")
     try:
+        if a.action == "available":
+            need(1)
+            rows = models.available(x[0])
+            print(json.dumps(rows, ensure_ascii=False, indent=2) if a.json else
+                  "\n".join(f"{r['id']}  {r['label']}" for r in rows))
+            return
         if a.action == "add":
             need(2)
             runner, model = x[0], x[1]
-            mid = a.id or (runner if runner != "claude-acp" else "claude") + "-" + re.sub(r"[^a-z0-9]+", "-", model.split("/")[-1].lower().replace("-latest", "")).strip("-")
+            prefix = {"claude-acp": "claude", "antigravity-cli": "antigravity"}.get(runner, runner)
+            mid = a.id or prefix + "-" + re.sub(r"[^a-z0-9]+", "-", model.split("/")[-1].lower().replace("-latest", "")).strip("-")
             models.add(mid, runner, model, a.label)
             print(f"added {mid}. Test it: prose.py models test {mid}")
         elif a.action in ("on", "off"):
@@ -596,7 +604,7 @@ def cmd_models(a):
                 r = models.test(i)
                 print(f'{i:<20} ' + (f'ok {r["seconds"]}s' + (f' ${r["cost"]:.4f}' if r.get("cost") is not None else "") if r["ok"] else "FAILED " + r.get("error", "")))
             return
-    except ValueError as e:
+    except (ValueError, ACPError) as e:
         raise SystemExit(str(e))
     rows = models.listing()
     print(json.dumps(rows, indent=2)) if a.json else _model_table(rows)
@@ -684,7 +692,7 @@ def main():
     dc.add_argument("--json", action="store_true"); dc.add_argument("--port", type=int, default=8765)
     dc.set_defaults(f=cmd_docs)
     md = sp.add_parser("models", help="list, add, turn on/off, set the panel or default, test (edits agents.json)")
-    md.add_argument("action", nargs="?", default="list", choices=["list", "add", "on", "off", "panel", "default", "rm", "test"])
+    md.add_argument("action", nargs="?", default="list", choices=["list", "available", "add", "on", "off", "panel", "default", "rm", "test"])
     md.add_argument("args", nargs="*", help="add: RUNNER MODEL [--id ID] [--label L]; on/off/rm/default: ID; panel: ID...; test: ID... or --all")
     md.add_argument("--id"); md.add_argument("--label"); md.add_argument("--all", action="store_true")
     md.add_argument("--json", action="store_true"); md.set_defaults(f=cmd_models)

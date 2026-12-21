@@ -35,8 +35,64 @@ def resolve(cmd):
     return [path, *cmd[1:]]
 
 
+ANTIGRAVITY_AUTH_ENV = ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS")
+
+
+def _agy_option(session, category):
+    options = session.get("configOptions") or []
+    return (next((o for o in options if o.get("category") == category), None)
+            or next((o for o in options if o.get("id") == category), None) or {})
+
+
+def _agy_option_values(option):
+    def flatten(rows):
+        for row in rows:
+            if "value" in row:
+                yield row
+            else:
+                yield from flatten(row.get("options") or [])
+    return {o["value"]: o.get("name", o["value"]) for o in flatten(option.get("options") or []) if o.get("value")}
+
+
+def _agy_model_options(session):
+    base = _agy_option_values(_agy_option(session, "model"))
+    variants = {o["modelId"]: o.get("name", o["modelId"])
+                for o in (session.get("models") or {}).get("availableModels", []) if o.get("modelId")}
+    return base, variants
+
+
+def _agy_model_target(session, model):
+    base, variants = _agy_model_options(session)
+    if model in base:
+        return model, None
+    if model in variants:
+        model_id, _, effort = model.rpartition("-")
+        if model_id in base and effort:
+            # Efforts depend on the target model; verify against its options once selected.
+            return model_id, effort
+    raise ACPError(f"Antigravity model {model!r} is not available in this signed-in account; "
+                   "refresh the model list in /models or use `prose.py models available antigravity-cli`.")
+
+
+def agy_models(cmd, timeout=30):
+    """Read the account's live ACP model IDs without sending a generation request."""
+    with tempfile.TemporaryDirectory(prefix="lens-agy-catalog-") as cwd:
+        session = ask(cmd, None, cwd=cwd, timeout=timeout, drop_env=ANTIGRAVITY_AUTH_ENV)
+    base, variants = _agy_model_options(session)
+    if not base:
+        raise ACPError("Antigravity did not return a model list; check `agy login` and your CLI version.")
+    supported = {}
+    for model in variants:
+        try:
+            _agy_model_target(session, model)
+        except ACPError:
+            continue
+        supported[model] = variants[model]
+    return [{"id": id, "label": label} for id, label in {**base, **supported}.items()]
+
+
 def ask(cmd, prompt, cwd=None, timeout=300, on_chunk=None, log=None, env=None, auth=None, usage=None, session_mode=None, session_model=None, drop_env=()):
-    """Send one prompt in a fresh session and return the agent's full reply text.
+    """Send one prompt in a fresh session, or return session metadata when prompt is None.
     If `usage` is a dict it is filled with what the agent reports: tokens, cost, model."""
     usage = usage if usage is not None else {}
     cmd = resolve(cmd)
@@ -111,13 +167,23 @@ def ask(cmd, prompt, cwd=None, timeout=300, on_chunk=None, log=None, env=None, a
         except ACPError as e:
             methods = ", ".join(m.get("name") or m.get("id", "") for m in init.get("authMethods", []))
             raise ACPError(f"{e}. The agent may need you to sign in first ({methods or 'see its docs'}).") from None
+        if prompt is None:  # capability discovery only; never send session/prompt
+            return sess
         sid = sess["sessionId"]
         if session_mode:
             call("session/set_mode", {"sessionId": sid, "modeId": session_mode})
         if session_model:
-            config = call("session/set_config_option", {"sessionId": sid, "configId": "model", "value": session_model})
-            if not any(o.get("id") == "model" and o.get("currentValue") == session_model
-                       for o in config.get("configOptions", [])):
+            model, effort = _agy_model_target(sess, session_model)
+            def set_option(state, category, value):
+                option = _agy_option(state, category)
+                if not option.get("id") or value not in _agy_option_values(option):
+                    raise ACPError(f"Antigravity did not offer {category} {value!r} for {session_model!r}")
+                return call("session/set_config_option", {"sessionId": sid, "configId": option["id"], "value": value})
+            config = set_option(sess, "model", model)
+            if effort:
+                config = set_option(config, "thought_level", effort)
+            if (_agy_option(config, "model").get("currentValue") != model or
+                    (effort and _agy_option(config, "thought_level").get("currentValue") != effort)):
                 raise ACPError(f"agent did not confirm model {session_model!r}")
         result = call("session/prompt", {"sessionId": sid, "prompt": [{"type": "text", "text": prompt}]})
         u = result.get("usage") or {}
@@ -284,11 +350,13 @@ def ask_agent(agent_id, prompt, purpose="other", **kw):
             kw.pop("cwd", None)
             text = ask_print(a["cmd"], prompt, env=env, output_file=a["output_file"], usage=got, parse=a["parse"], **kw)
         elif Path(a["cmd"][0]).name == "agy" and a["cmd"][1:2] == ["acp"]:
+            if not a.get("model"):
+                raise ACPError("Antigravity CLI needs an explicit model id")
             # Review text in a fresh workspace, using the existing Antigravity login, not pay-as-you-go env credentials.
             kw.pop("cwd", None)
             with tempfile.TemporaryDirectory(prefix="lens-agy-") as cwd:
                 text = ask(a["cmd"], prompt, cwd=cwd, usage=got, session_mode="plan", session_model=a["model"],
-                           drop_env=("GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS"), **kw)
+                           drop_env=ANTIGRAVITY_AUTH_ENV, **kw)
         else:
             text = ask(a["cmd"], prompt, env=env, auth=a["auth"], usage=got, **kw)
         return text

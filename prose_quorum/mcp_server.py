@@ -247,6 +247,14 @@ def list_models() -> dict[str, Any]:
 
 @mcp.tool()
 @reported
+def available_models(runner: str = "antigravity-cli") -> dict[str, Any]:
+    """Discover the signed-in Antigravity account's available model IDs. No review or quota use."""
+    from prose_quorum import models
+    return {"models": models.available(runner)}
+
+
+@mcp.tool()
+@reported
 def add_model(id: str, runner: str, model: str | None = None, label: str | None = None,
               cmd: list[str] | None = None) -> dict[str, Any]:
     """Add a model. runner: claude | claude-acp | codex | pi | gemini | antigravity-cli | custom. model: the runner's model id

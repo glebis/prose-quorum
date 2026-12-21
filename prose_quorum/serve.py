@@ -8,6 +8,7 @@ GET  /models                      -> the Models page (models.html): edit agents.
 GET  /api/models                  -> [{id, label, runner, model, enabled, panel, default, test}]   (models.listing)
 GET  /api/setup                   -> CLIs found, key presence (never values), last tests, first_run
 POST /api/models {op: add|update|remove|panel, ...} -> the new listing; validated, agents.json backed up
+POST /api/models/available {runner} -> account model IDs and labels (no generation)
 POST /api/models/test {id}        -> {ok, seconds, cost?, error?}   one short prompt, logged to usage
 GET  /api/reviews?doc=mentoring   -> [run, ...]            from reviews/mentoring.jsonl
 POST /api/review {doc, lang, agent, template, paragraphs}
@@ -357,12 +358,15 @@ class Handler(SimpleHTTPRequestHandler):
     def _models_api(self, path):
         """Model list edits (models.py validates and backs up). No route here ever takes or returns a key."""
         from prose_quorum import models
+        from prose_quorum.acp import ACPError
         b = self._body()
         if b is None:
             return
         try:
             if path == "/api/models/test":
                 return self._json(200, models.test(str(b.get("id", ""))))
+            if path == "/api/models/available":
+                return self._json(200, models.available(str(b.get("runner", ""))))
             op, i = b.get("op"), str(b.get("id", ""))
             if op == "add":
                 models.add(i, b.get("runner"), b.get("model") or None, b.get("label") or None, b.get("cmd") or None)
@@ -376,6 +380,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(400, {"error": "op is add, update, remove or panel"})
         except (ValueError, TypeError) as e:
             return self._json(400, {"error": str(e)})
+        except (ACPError, OSError) as e:
+            return self._json(502, {"error": str(e)})
         return self._json(200, models.listing())
 
     def do_POST(self):
@@ -383,7 +389,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(403, {"error": "cross-origin request refused"})
         if urlparse(self.path).path in ("/api/doc", "/api/doc/save", "/api/doc/delete", "/api/docs/cleanup"):
             return self._doc_api(urlparse(self.path).path)
-        if urlparse(self.path).path in ("/api/models", "/api/models/test"):
+        if urlparse(self.path).path in ("/api/models", "/api/models/test", "/api/models/available"):
             return self._models_api(urlparse(self.path).path)
         if urlparse(self.path).path == "/api/review":
             return self._review()

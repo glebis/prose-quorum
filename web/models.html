@@ -99,6 +99,10 @@ input[type=text], select { font: var(--t-m) var(--f-ui); color: var(--ink); back
         <div class="f" style="font-size:var(--t-s);color:var(--muted)">Runs through
           <div class="seg" id="runner" role="group" style="margin-top:4px"></div></div>
         <label class="f">Model id<input type="text" id="edModel" autocomplete="off" placeholder="e.g. deepseek/deepseek-flash-latest"></label>
+        <div class="f" id="agyModelRow" hidden>
+          <div><button class="btn quiet" type="button" id="agyLoad">Load available models</button> <span class="msg" id="agyStatus" role="status"></span></div>
+          <label id="agyChoicesLabel" hidden>Available in Antigravity<select id="agyChoices"></select></label>
+        </div>
         <label class="f">Name in the list<input type="text" id="edLabel" autocomplete="off"></label>
         <label class="f" id="idRow">Id (used by --agents)<input type="text" id="edId" autocomplete="off" placeholder="pi-deepseek-flash"></label>
         <label class="f" id="cmdRow" hidden>Command (one argument per line)<textarea id="edCmd" rows="4" style="font:var(--t-s) var(--f-mono);border:1px solid var(--rule);border-radius:var(--r);padding:6px;background:var(--sheet);color:var(--ink)"></textarea></label>
@@ -163,10 +167,14 @@ $('#rows').addEventListener('change', e => {
 });
 $('#rows').addEventListener('click', e => { const tr = e.target.closest('tr[data-id]'); if (tr && !e.target.matches('input')) edit(tr.dataset.id) });
 
+let agyRequest = 0;
 function setRunner(r) {
+  ++agyRequest;
   runner = r;
   $('#runner').innerHTML = Object.entries(RUNNERS).map(([k, v]) => `<button type="button" data-r="${k}" aria-pressed="${k === r}">${esc(v)}</button>`).join('');
   $('#cmdRow').hidden = r !== 'custom'; $('#edModel').closest('label').hidden = r === 'custom';
+  $('#agyModelRow').hidden = r !== 'antigravity-cli'; $('#agyChoicesLabel').hidden = true;
+  $('#agyStatus').textContent = ''; $('#agyLoad').disabled = false; $('#agyLoad').textContent = 'Load available models';
 }
 $('#runner').addEventListener('click', e => { const b = e.target.closest('[data-r]'); if (b && !sel) setRunner(b.dataset.r) });
 function edit(id) {
@@ -176,7 +184,7 @@ function edit(id) {
   $('#edDel').hidden = !m; $('#idRow').hidden = !!m; $('#edTest').hidden = !m;
   setRunner(m ? m.runner : 'pi');
   $('#edModel').value = m ? (m.model || '').replace(/^openrouter\//, '') : '';
-  $('#edLabel').value = m ? m.label : ''; $('#edId').value = ''; $('#edCmd').value = m && m.runner === 'custom' ? m.cmd.join('\n') : '';
+  $('#edLabel').value = m ? m.label : ''; $('#edId').value = ''; delete $('#edId').dataset.touched; $('#edCmd').value = m && m.runner === 'custom' ? m.cmd.join('\n') : '';
   $('#edCmdView').textContent = m ? m.cmd.join(' ') : 'filled in from the runner and model id when you save';
   if (m && m.test) showTest(m.test);
   render();
@@ -184,7 +192,37 @@ function edit(id) {
 $('#addBtn').addEventListener('click', () => edit(null));
 $('#edModel').addEventListener('input', () => {
   if (sel) return; const v = $('#edModel').value.trim(); const short = v.split('/').pop().replace(/-latest$/, '');
-  if (!$('#edId').dataset.touched) $('#edId').value = (runner === 'claude-acp' ? 'claude-' : runner + '-') + short.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  if (!$('#edId').dataset.touched) $('#edId').value = (({ 'claude-acp': 'claude', 'antigravity-cli': 'antigravity' }[runner] || runner) + '-') + short.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+});
+$('#agyLoad').addEventListener('click', async () => {
+  const request = ++agyRequest;
+  $('#agyLoad').disabled = true;
+  $('#agyStatus').textContent = 'Checking your Antigravity account…';
+  try {
+    const rows = await api('/api/models/available', { runner: 'antigravity-cli' });
+    if (request !== agyRequest) return;
+    const choices = $('#agyChoices');
+    choices.replaceChildren(new Option('Choose a model', ''), ...rows.map(m => new Option(m.label, m.id)));
+    choices.value = $('#edModel').value;
+    if (!choices.value) choices.selectedIndex = 0;
+    $('#agyChoicesLabel').hidden = false;
+    $('#agyStatus').textContent = $('#edModel').value && !choices.value ? 'The saved model is not offered by this account.' : '';
+    $('#agyLoad').textContent = 'Refresh available models';
+  } catch (e) {
+    if (request === agyRequest) $('#agyStatus').textContent = e.message;
+  } finally {
+    if (request === agyRequest) $('#agyLoad').disabled = false;
+  }
+});
+$('#agyChoices').addEventListener('change', e => {
+  const option = e.target.selectedOptions[0];
+  if (!option?.value) return;
+  const label = $('#edLabel');
+  if (!label.value) {
+    label.value = option.text + ' (Antigravity CLI)';
+  }
+  $('#edModel').value = option.value;
+  $('#edModel').dispatchEvent(new Event('input'));
 });
 $('#edId').addEventListener('input', e => e.target.dataset.touched = 1);
 $('#edForm').addEventListener('submit', async e => {

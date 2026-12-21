@@ -57,9 +57,9 @@ def entry(runner, model=None, label=None, cmd=None):
         e = {"mode": "print", "output_file": "-o", "cmd": CODEX + [model, "--json"], "billing": "subscription",
              "model": model, "parse": "codex-json"}
     elif runner == "antigravity-cli":
-        e = {"cmd": list(ANTIGRAVITY), "billing": "subscription"}
-        if model:
-            e["model"] = model
+        if not model:
+            raise ValueError("Antigravity CLI needs a model id; load the available models first")
+        e = {"cmd": list(ANTIGRAVITY), "billing": "subscription", "model": model}
     elif runner == "gemini":
         e = {"cmd": ["gemini", "--acp"] + (["-m", model] if model else []), "auth": "gemini-api-key",
              "secrets": ["GEMINI_API_KEY"], "billing": "api", "model": model or "gemini", "enabled": False}
@@ -76,6 +76,15 @@ def entry(runner, model=None, label=None, cmd=None):
         raise ValueError(f"unknown runner {runner!r}; one of {', '.join(RUNNERS)}")
     e["label"] = label or (f"{model} ({runner})" if model else RUNNERS[runner]["label"])
     return e
+
+
+
+def available(runner):
+    """Discover selectable account-specific model IDs without running a review."""
+    if runner != "antigravity-cli":
+        raise ValueError(f"no live model discovery for {runner!r}")
+    from prose_quorum.acp import agy_models
+    return agy_models(ANTIGRAVITY)
 
 
 def runner_of(e):

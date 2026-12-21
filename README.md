@@ -103,12 +103,15 @@ Pick it explicitly in the editor or CLI; it is not in the default panel.
 
 ```bash
 python3 prose.py review draft.md --agents antigravity-helium
+python3 prose.py models available antigravity-cli
 python3 prose.py models add antigravity-cli gemini-4-neon --id antigravity-neon
 ```
 
-Check `agy models` for availability on your account. In Prose Quorum use the ACP model's base ID
-(such as `gemini-helium`), not a CLI effort suffix. The reviewer sends your draft to Antigravity
-in a fresh, sandboxed plan-mode session; use it only for text you can share with Google.
+In the browser, open **Models → Add model → Antigravity CLI → Load available models** to pick
+from your signed-in account. Discovery does not send a prompt. Both base IDs and advertised
+effort variants (such as `gemini-4-neon-low`) can be saved as separate reviewers. If a model or
+effort is no longer available, the review stops instead of switching models. The reviewer sends
+your draft to Antigravity in a fresh, sandboxed plan-mode session; use it only for text you can share with Google.
 
 ### As an MCP server
 
