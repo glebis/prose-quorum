@@ -8,6 +8,8 @@ By [Gleb Kalinin](https://glebkalinin.com/) — Berlin-based technologist, AI ed
 
 ## Install
 
+Antigravity CLI support is available as a [source preview](https://github.com/glebis/prose-quorum/tree/release/slim-app#antigravity-cli-reviewer). It isn’t included in the v0.1.0 macOS download.
+
 **Mac app.** Download [`Prose-0.1.0-macos-arm64.dmg`](https://github.com/glebis/prose-quorum/releases/latest) from Releases and drag Prose to Applications. It's signed and notarized, and it bundles Python 3.12, numpy and the code, so there's nothing else to install. It needs Apple Silicon; on an Intel Mac, use the command line below. To build it yourself, see [`app/README.md`](app/README.md).
 
 **Command line.** You need Python 3.12+ with numpy and [uv](https://docs.astral.sh/uv/).
