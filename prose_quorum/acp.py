@@ -35,16 +35,23 @@ def resolve(cmd):
     return [path, *cmd[1:]]
 
 
-def ask(cmd, prompt, cwd=None, timeout=300, on_chunk=None, log=None, env=None, auth=None, usage=None):
+def ask(cmd, prompt, cwd=None, timeout=300, on_chunk=None, log=None, env=None, auth=None, usage=None, session_mode=None, session_model=None, drop_env=()):
     """Send one prompt in a fresh session and return the agent's full reply text.
     If `usage` is a dict it is filled with what the agent reports: tokens, cost, model."""
     usage = usage if usage is not None else {}
     cmd = resolve(cmd)
     cwd = str(cwd or tempfile.mkdtemp(prefix="lens-acp-"))  # empty dir: no repo context
     err = open(log, "a") if log else subprocess.DEVNULL
-    proc = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                            stderr=err, text=True, encoding="utf-8", bufsize=1,
-                            env={**os.environ, **(env or {})})
+    child_env = {**os.environ, **(env or {})}
+    for key in drop_env:
+        child_env.pop(key, None)
+    try:
+        proc = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=err, text=True, encoding="utf-8", bufsize=1,
+                                env=child_env)
+    finally:
+        if log:
+            err.close()
     timer = threading.Timer(timeout, proc.kill)
     timer.start()
     next_id, reply = [0], []
@@ -104,7 +111,15 @@ def ask(cmd, prompt, cwd=None, timeout=300, on_chunk=None, log=None, env=None, a
         except ACPError as e:
             methods = ", ".join(m.get("name") or m.get("id", "") for m in init.get("authMethods", []))
             raise ACPError(f"{e}. The agent may need you to sign in first ({methods or 'see its docs'}).") from None
-        result = call("session/prompt", {"sessionId": sess["sessionId"], "prompt": [{"type": "text", "text": prompt}]})
+        sid = sess["sessionId"]
+        if session_mode:
+            call("session/set_mode", {"sessionId": sid, "modeId": session_mode})
+        if session_model:
+            config = call("session/set_config_option", {"sessionId": sid, "configId": "model", "value": session_model})
+            if not any(o.get("id") == "model" and o.get("currentValue") == session_model
+                       for o in config.get("configOptions", [])):
+                raise ACPError(f"agent did not confirm model {session_model!r}")
+        result = call("session/prompt", {"sessionId": sid, "prompt": [{"type": "text", "text": prompt}]})
         u = result.get("usage") or {}
         if u:
             usage["tokens"] = {"input": (u.get("inputTokens") or 0) + (u.get("cachedReadTokens") or 0),
@@ -127,6 +142,9 @@ def ask(cmd, prompt, cwd=None, timeout=300, on_chunk=None, log=None, env=None, a
             proc.wait(5)
         except subprocess.TimeoutExpired:
             proc.kill()
+            proc.wait()
+        finally:
+            proc.stdout.close()
 
 
 AGENTS_FILE = Path(__file__).resolve().parent.parent / "agents.json"
@@ -265,6 +283,12 @@ def ask_agent(agent_id, prompt, purpose="other", **kw):
         if a["mode"] == "print":
             kw.pop("cwd", None)
             text = ask_print(a["cmd"], prompt, env=env, output_file=a["output_file"], usage=got, parse=a["parse"], **kw)
+        elif Path(a["cmd"][0]).name == "agy" and a["cmd"][1:2] == ["acp"]:
+            # Review text in a fresh workspace, using the existing Antigravity login, not pay-as-you-go env credentials.
+            kw.pop("cwd", None)
+            with tempfile.TemporaryDirectory(prefix="lens-agy-") as cwd:
+                text = ask(a["cmd"], prompt, cwd=cwd, usage=got, session_mode="plan", session_model=a["model"],
+                           drop_env=("GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_APPLICATION_CREDENTIALS"), **kw)
         else:
             text = ask(a["cmd"], prompt, env=env, auth=a["auth"], usage=got, **kw)
         return text

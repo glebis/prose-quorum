@@ -231,7 +231,7 @@ def list_options() -> dict[str, Any]:
 @mcp.tool()
 @reported
 def setup_status() -> dict[str, Any]:
-    """What this machine has: CLIs (claude-agent-acp, codex, pi, gemini, sops) with versions and install commands,
+    """What this machine has: CLIs (claude-agent-acp, codex, pi, gemini, agy, sops) with versions and install commands,
     which keys are present (never their values) with the command to add one, and each model's last test."""
     from prose_quorum import models
     return models.setup_status()
@@ -249,7 +249,7 @@ def list_models() -> dict[str, Any]:
 @reported
 def add_model(id: str, runner: str, model: str | None = None, label: str | None = None,
               cmd: list[str] | None = None) -> dict[str, Any]:
-    """Add a model. runner: claude | claude-acp | codex | pi | gemini | custom. model: the runner's model id
+    """Add a model. runner: claude | claude-acp | codex | pi | gemini | antigravity-cli | custom. model: the runner's model id
     (codex: gpt-6.2-sol; pi: an OpenRouter id such as deepseek/deepseek-flash-latest). cmd only for custom.
     The command, billing and parser are filled in. Gemini models start off (no prepaid credit). Test it with test_model."""
     from prose_quorum import models

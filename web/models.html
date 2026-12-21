@@ -116,7 +116,7 @@ input[type=text], select { font: var(--t-m) var(--f-ui); color: var(--ink); back
 {
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const RUNNERS = { claude: 'Claude Code', 'claude-acp': 'Claude (ACP)', codex: 'Codex', pi: 'pi · OpenRouter', gemini: 'Gemini CLI', custom: 'Custom command' };
+const RUNNERS = { claude: 'Claude Code', 'claude-acp': 'Claude (ACP)', codex: 'Codex', pi: 'pi · OpenRouter', gemini: 'Gemini CLI', 'antigravity-cli': 'Antigravity CLI', custom: 'Custom command' };
 let M = [], sel = null, runner = 'pi', S = null, step = 0;
 
 async function api(path, body) {
@@ -209,13 +209,13 @@ $('#edTest').addEventListener('click', () => { $('#edRes').textContent = 'testin
 $('#testAll').addEventListener('click', () => Promise.all(M.filter(m => m.enabled).map(m => test(m.id))));
 
 // ---- setup: tools, keys, test and choose ----
-const NAMES = { claude: 'Claude Code (claude -p)', 'claude-acp': 'Claude (claude-agent-acp)', codex: 'Codex CLI', pi: 'pi', gemini: 'Gemini CLI', sops: 'sops' };
+const NAMES = { claude: 'Claude Code (claude -p)', 'claude-acp': 'Claude (claude-agent-acp)', codex: 'Codex CLI', pi: 'pi', gemini: 'Gemini CLI', 'antigravity-cli': 'Antigravity CLI (agy)', sops: 'sops' };
 function renderStep() {
   document.querySelectorAll('.steps button').forEach(b => b.setAttribute('aria-current', +b.dataset.step === step ? 'step' : 'false'));
   $('#next').textContent = step === 2 ? 'Done' : 'Next';
   if (!S) return;
   if (step === 0) $('#stepBody').innerHTML = Object.entries(S.tools).map(([k, t]) => `<div class="srow">
-      <span class="pill ${t.found ? 'ok' : k === 'gemini' ? 'idle' : 'warn'}">${t.found ? 'found' : 'missing'}</span>
+      <span class="pill ${t.found ? 'ok' : ['gemini', 'antigravity-cli'].includes(k) ? 'idle' : 'warn'}">${t.found ? 'found' : 'missing'}</span>
       <span><b>${esc(NAMES[k] || k)}</b>${t.version ? `<span class="sub">${esc(t.version)}</span>` : ''}${t.found ? '' : `<pre>${esc(t.install)}</pre>`}</span><span></span></div>`).join('');
   if (step === 1) $('#stepBody').innerHTML = Object.entries(S.keys).map(([k, t]) => `<div class="srow">
       <span class="pill ${t.present ? 'ok' : k === 'GEMINI_API_KEY' ? 'idle' : 'warn'}">${t.present ? 'present' : 'not set'}</span>

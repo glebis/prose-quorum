@@ -80,7 +80,7 @@ Release builds are signed with a Developer ID and notarized by Apple, so they op
 
 To build it yourself, see [`app/README.md`](app/README.md).
 
-Reviewers are CLI agents defined in `agents.json`: `claude -p` (Claude Code), `codex exec`, [`pi`](https://github.com/badlogic/pi-mono) (DeepSeek and others via OpenRouter) and Gemini over ACP. Edit the list in the browser at `/models` or with `prose.py models`. Already cloned without `--recursive`? Run `git submodule update --init`.
+Reviewers are CLI agents defined in `agents.json`: `claude -p` (Claude Code), `codex exec`, [`pi`](https://github.com/badlogic/pi-mono) (DeepSeek and others via OpenRouter) Gemini CLI over ACP, and [Antigravity CLI](https://antigravity.google/docs/cli/acp/) (`agy acp`). Edit the list in the browser at `/models` or with `prose.py models`. Already cloned without `--recursive`? Run `git submodule update --init`.
 
 ## Use it
 
@@ -94,6 +94,21 @@ python3 prose.py open draft.md                          # the browser editor
 ```
 
 `python3 prose.py` with no arguments prints every command.
+
+### Antigravity CLI reviewer
+
+Install Antigravity CLI with ACP support (1.5.0 or later) and run `agy login` once. The included
+`antigravity-helium` reviewer uses your Antigravity account quota, not the Gemini CLI API-key setup.
+Pick it explicitly in the editor or CLI; it is not in the default panel.
+
+```bash
+python3 prose.py review draft.md --agents antigravity-helium
+python3 prose.py models add antigravity-cli gemini-4-neon --id antigravity-neon
+```
+
+Check `agy models` for availability on your account. In Prose Quorum use the ACP model's base ID
+(such as `gemini-helium`), not a CLI effort suffix. The reviewer sends your draft to Antigravity
+in a fresh, sandboxed plan-mode session; use it only for text you can share with Google.
 
 ### As an MCP server
 

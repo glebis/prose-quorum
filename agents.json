@@ -117,5 +117,18 @@
     ],
     "billing": "api",
     "parse": "pi-json"
+  },
+  "antigravity-helium": {
+    "label": "Gemini Helium (Antigravity CLI)",
+    "cmd": [
+      "agy",
+      "acp",
+      "--stdio",
+      "--sandbox",
+      "--disable-telemetry",
+      "--include-default-customizations=false"
+    ],
+    "billing": "subscription",
+    "model": "gemini-helium"
   }
 }

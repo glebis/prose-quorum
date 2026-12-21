@@ -116,6 +116,8 @@ def build_prompt(tpl, lang, paragraphs, lens=None, rows=None):
 
 
 def parse(text):
+    if re.fullmatch(r"\s*\[\s*\]\s*", text):
+        return []  # A reviewer may return a bare JSON array with no suggestions.
     m = re.search(r"```(?:json)?\s*(\[.*?\])\s*```", text, re.S) or re.search(r"(\[\s*\{.*\}\s*\])", text, re.S)
     if not m:
         raise ValueError("no JSON array in the agent's answer")

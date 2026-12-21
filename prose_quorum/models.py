@@ -28,10 +28,12 @@ PI = ["pi", "-p", "--no-session", "--no-tools", "--no-extensions", "--mode", "js
 CLAUDE = ["claude", "-p", "--output-format", "json", "--tools=", "--strict-mcp-config", "--no-session-persistence",
           "--disable-slash-commands", "--setting-sources="]
 CODEX = ["codex", "exec", "--skip-git-repo-check", "--ephemeral", "-s", "read-only", "-m"]
+ANTIGRAVITY = ["agy", "acp", "--stdio", "--sandbox", "--disable-telemetry", "--include-default-customizations=false"]
 RUNNERS = {
     "claude": {"label": "Claude Code (claude -p)", "bin": "claude", "key": None},
     "claude-acp": {"label": "Claude (ACP)", "bin": "./.acp/node_modules/.bin/claude-agent-acp", "key": None},
     "codex": {"label": "Codex", "bin": "codex", "key": "codex login"},
+    "antigravity-cli": {"label": "Antigravity CLI", "bin": "agy", "key": "agy login"},
     "gemini": {"label": "Gemini CLI", "bin": "gemini", "key": "GEMINI_API_KEY"},
     "pi": {"label": "pi · OpenRouter", "bin": "pi", "key": "OPENROUTER_API_KEY"},
     "custom": {"label": "Custom command", "bin": None, "key": None},
@@ -54,6 +56,10 @@ def entry(runner, model=None, label=None, cmd=None):
             raise ValueError("codex needs a model, e.g. gpt-6.2-sol")
         e = {"mode": "print", "output_file": "-o", "cmd": CODEX + [model, "--json"], "billing": "subscription",
              "model": model, "parse": "codex-json"}
+    elif runner == "antigravity-cli":
+        e = {"cmd": list(ANTIGRAVITY), "billing": "subscription"}
+        if model:
+            e["model"] = model
     elif runner == "gemini":
         e = {"cmd": ["gemini", "--acp"] + (["-m", model] if model else []), "auth": "gemini-api-key",
              "secrets": ["GEMINI_API_KEY"], "billing": "api", "model": model or "gemini", "enabled": False}
@@ -76,7 +82,7 @@ def runner_of(e):
     c = e.get("cmd") or [""]
     if c[0].endswith("claude-agent-acp"):
         return "claude-acp"
-    return {"claude": "claude", "codex": "codex", "gemini": "gemini", "pi": "pi"}.get(Path(c[0]).name, "custom")
+    return {"claude": "claude", "codex": "codex", "gemini": "gemini", "agy": "antigravity-cli", "pi": "pi"}.get(Path(c[0]).name, "custom")
 
 
 def load(path=None):
@@ -313,6 +319,7 @@ def setup_status():
                     "install": {"claude": "curl -fsSL https://claude.ai/install.sh | bash",
                                 "claude-acp": "npm install --prefix .acp @agentclientprotocol/claude-agent-acp",
                                 "codex": "npm install -g @openai/codex", "gemini": "npm install -g @google/gemini-cli",
+                                "antigravity-cli": "Install from https://antigravity.google/docs/install/?tab=cli",
                                 "pi": "npm install -g @mariozechner/pi-coding-agent"}[r]}
     tools["sops"] = {"found": bool(clipath.which("sops")), "version": None, "install": "brew install sops age"}
     keys = {}
@@ -323,6 +330,14 @@ def setup_status():
         except (OSError, subprocess.TimeoutExpired):
             pass
     keys["codex login"] = {"present": codex_ok, "how": "codex login"}
+    agy_ok = False
+    if tools["antigravity-cli"]["found"]:
+        try:
+            agy_ok = subprocess.run([clipath.which("agy"), "login", "--status"],
+                                    capture_output=True, timeout=15).returncode == 0
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+    keys["agy login"] = {"present": agy_ok, "how": "agy login"}
     for name in ("OPENROUTER_API_KEY", "GEMINI_API_KEY"):
         where = "env" if os.environ.get(name) else "sops" if _sops_has(name) else None
         if name == "OPENROUTER_API_KEY" and not where:
