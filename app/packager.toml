@@ -9,7 +9,7 @@
 
 name = "prose"
 product-name = "Prose"
-version = "0.1.1"
+version = "0.1.2"
 identifier = "io.cpui.prose"
 description = "Open a piece of prose in the measurement editor"
 authors = ["Gleb Kalinin"]

@@ -8,9 +8,9 @@ By [Gleb Kalinin](https://glebkalinin.com/) — Berlin-based technologist, AI ed
 
 ## Install
 
-Antigravity CLI support is available as a [source preview](https://github.com/glebis/prose-quorum/tree/release/slim-app#antigravity-cli-reviewer). It isn’t included in the v0.1.1 macOS download.
+Antigravity CLI support is available as a [source preview](https://github.com/glebis/prose-quorum/tree/release/slim-app#antigravity-cli-reviewer). It isn’t included in the v0.1.2 macOS download.
 
-**Mac app.** Download [`Prose-0.1.1-macos-arm64.dmg`](https://github.com/glebis/prose-quorum/releases/latest) from Releases and drag Prose to Applications. It's signed and notarized, and it bundles Python 3.12, numpy and the code, so there's nothing else to install. It needs Apple Silicon; on an Intel Mac, use the command line below. To build it yourself, see [`app/README.md`](app/README.md).
+**Mac app.** Download [`Prose-0.1.2-macos-arm64.dmg`](https://github.com/glebis/prose-quorum/releases/latest) from Releases and drag Prose to Applications. It's signed and notarized, and it bundles Python 3.12, numpy and the code, so there's nothing else to install. It needs Apple Silicon; on an Intel Mac, use the command line below. To build it yourself, see [`app/README.md`](app/README.md).
 
 **Command line.** You need Python 3.12+ with numpy and [uv](https://docs.astral.sh/uv/).
 
@@ -25,7 +25,7 @@ python3 prose.py models test claude      # one real review call
 
 Cloned without `--recursive`? Run `git submodule update --init` for the Russian linter.
 
-**Model CLIs.** Reviewers are the agent CLIs you already use, signed in the usual way. You need at least one: [Claude Code](https://claude.com/claude-code) (`curl -fsSL https://claude.ai/install.sh | bash`), Codex (`npm install -g @openai/codex`, then `codex login`), [pi](https://github.com/badlogic/pi-mono) for DeepSeek and other OpenRouter models (`npm install -g @mariozechner/pi-coding-agent`), or Gemini (`npm install -g @google/gemini-cli`). Pick which ones review at `/models` in the browser or with `prose.py models`.
+**Model CLIs.** Reviewers are the agent CLIs you already use, signed in the usual way. You need at least one: [Claude Code](https://claude.com/claude-code) (`curl -fsSL https://claude.ai/install.sh | bash`), Codex (`npm install -g @openai/codex`, then `codex login`), [pi](https://github.com/badlogic/pi-mono) for DeepSeek and other OpenRouter models (`npm install -g @mariozechner/pi-coding-agent`), or Gemini (`npm install -g @google/gemini-cli`). Pick which ones review at `/models` in the browser or with `prose.py models`. Codex runs without its tools and without your `~/.codex/config.toml`, so it needs a recent version and does not use a custom provider set there.
 
 **MCP server.** In the repo folder, `.mcp.json` already registers it for Claude Code. To add it everywhere:
 

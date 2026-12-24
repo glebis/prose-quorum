@@ -24,7 +24,7 @@ import tempfile
 import threading
 from pathlib import Path
 
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 
 
 class ACPError(RuntimeError):
@@ -302,18 +302,28 @@ def _parse_pi(stdout, usage):
     return text
 
 
+CODEX_ANSWER = {"agent_message", "reasoning", "error", "todo_list"}
+
+
 def _parse_codex(stdout, usage):
-    """codex exec --json: the turn.completed event carries token usage (no price)."""
+    """codex exec --json: the turn.completed event carries token usage (no price). An answer that came with a tool call
+    is refused: Codex runs with its tools off (models.CODEX_NO_TOOLS), so a call means one was missed."""
+    used = set()
     for l in stdout.splitlines():
         try:
             e = json.loads(l)
         except json.JSONDecodeError:
             continue
+        item = e.get("item")
+        if isinstance(item, dict) and item.get("type") not in CODEX_ANSWER:
+            used.add(str(item.get("tool") or item.get("type")))
         if e.get("type") == "turn.completed":
             u = e.get("usage") or {}
             usage["tokens"] = {"input": u.get("input_tokens") or 0, "cached": u.get("cached_input_tokens") or 0,
                                "cache_write": u.get("cache_write_input_tokens") or 0, "output": u.get("output_tokens") or 0,
                                "reasoning": u.get("reasoning_output_tokens") or 0}
+    if used:
+        raise ACPError(f"Codex used a tool during a review ({', '.join(sorted(used))[:120]}); its answer was not used")
 
 
 def _parse_claude(stdout, usage):
@@ -357,6 +367,8 @@ def ask_print(cmd, prompt, timeout=300, on_chunk=None, log=None, env=None, outpu
         check_job()
         parsed = PARSERS[parse](stdout, usage) if parse else None
         text = out_path.read_text() if output_file and out_path.exists() else parsed if parse else stdout
+        if code == 2 and os.path.basename(cmd[0]) == "codex":      # it did not accept the options
+            raise ACPError("this Codex is too old to run without its tools; update it: npm install -g @openai/codex@latest")
         if code != 0 or not text.strip():
             raise ACPError(f"{cmd[0]} exited {code}: {stdout.strip()[-300:]}")
         if on_chunk:

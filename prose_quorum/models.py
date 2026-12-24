@@ -29,10 +29,13 @@ PI = ["pi", "-p", "--no-session", "--no-tools", "--no-extensions", "--mode", "js
 CLAUDE = ["claude", "-p", "--output-format", "json", "--tools=", "--strict-mcp-config", "--no-session-persistence",
           "--disable-slash-commands", "--setting-sources="]
 CODEX = ["codex", "exec", "--skip-git-repo-check", "--ephemeral", "-s", "read-only", "-m"]
-# A review needs an answer, not tools. `-s read-only` stops Codex from writing, but not from running commands that
-# read any file you can read, and a text under review may contain instructions. Switched off by config keys rather
-# than by newer flags, because an older Codex ignores a key it does not know.
-CODEX_NO_TOOLS = ["-c", "features.shell_tool=false", "-c", "features.unified_exec=false", "-c", 'web_search="disabled"']
+# A review needs an answer, not tools: `-s read-only` stops Codex from writing, but not from reading, and a text under
+# review may contain instructions. Your ~/.codex/config.toml is left out because the MCP servers and plugins it adds are
+# tools too; the sign-in still works. A Codex that does not know the flag stops with an error, and that is intended.
+CODEX_OFF = ["shell_tool", "unified_exec", "code_mode_host", "apps", "plugins", "hooks", "multi_agent", "goals",
+             "image_generation", "view_image", "browser_use", "in_app_browser", "computer_use"]
+CODEX_NO_TOOLS = ["--ignore-user-config", *(x for f in CODEX_OFF for x in ("-c", f"features.{f}=false")),
+                  "-c", 'web_search="disabled"']
 RUNNERS = {
     "claude": {"label": "Claude Code (claude -p)", "bin": "claude", "key": None},
     "claude-acp": {"label": "Claude (ACP)", "bin": "./.acp/node_modules/.bin/claude-agent-acp", "key": None},
@@ -85,7 +88,7 @@ def entry(runner, model=None, label=None, cmd=None):
 def no_tools(cmd):
     """The command with Codex's own tools off. Done when it runs (acp.agents), so an agents.json written before
     this, or edited by hand, is covered too."""
-    if Path(cmd[0]).name != "codex" or "exec" not in cmd or any("shell_tool" in c for c in cmd):
+    if Path(cmd[0]).name != "codex" or "exec" not in cmd or CODEX_NO_TOOLS[0] in cmd:
         return cmd
     at = cmd.index("exec") + 1
     return cmd[:at] + CODEX_NO_TOOLS + cmd[at:]
