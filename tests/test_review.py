@@ -84,12 +84,33 @@ class Settings(unittest.TestCase):
 
     def test_codex_runs_without_its_shell(self):
         cmd = models.no_tools(["/usr/bin/codex", "exec", "-s", "read-only", "-m", "x"])
-        self.assertEqual(cmd[:4], ["/usr/bin/codex", "exec", "-c", "features.shell_tool=false"])
+        self.assertEqual(cmd[:5], ["/usr/bin/codex", "exec", "--ignore-user-config", "-c", "features.shell_tool=false"])
+        half = ["codex", "exec", "-c", "features.shell_tool=false", "-m", "x"]      # an earlier, partial setting
+        self.assertIn("--ignore-user-config", models.no_tools(half))
         self.assertEqual(models.no_tools(cmd), cmd)
         self.assertEqual(models.no_tools(["claude", "exec"]), ["claude", "exec"])
         for a in acp.agents().values():
             if Path(a["cmd"][0]).name == "codex":
                 self.assertIn("features.shell_tool=false", a["cmd"])
+
+    def test_a_codex_answer_that_used_a_tool_is_refused(self):
+        def events(*items):
+            rows = [{"type": "item.completed", "item": i} for i in items] + [{"type": "turn.completed", "usage": {"output_tokens": 3}}]
+            return "\n".join(json.dumps(r) for r in rows)
+        usage = {}
+        acp._parse_codex(events({"type": "reasoning"}, {"type": "agent_message", "text": "[]"}), usage)
+        self.assertEqual(usage["tokens"]["output"], 3)
+        for item in ({"type": "command_execution"}, {"type": "mcp_tool_call", "server": "node_repl", "tool": "js"}):
+            with self.assertRaisesRegex(acp.ACPError, "used a tool"):
+                acp._parse_codex(events(item, {"type": "agent_message", "text": "[]"}), {})
+
+    def test_an_old_codex_says_what_to_do(self):
+        with tempfile.TemporaryDirectory() as d:
+            exe = Path(d) / "codex"
+            exe.write_text("#!/bin/sh\nexit 2\n")
+            exe.chmod(0o755)
+            with self.assertRaisesRegex(acp.ACPError, "update it"):
+                acp.ask_print([str(exe), "exec"], "hi", timeout=10, output_file="-o", parse="codex-json")
 
     def test_a_model_id_cannot_be_an_option(self):
         with self.assertRaises(ValueError):
