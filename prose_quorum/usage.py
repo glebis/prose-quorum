@@ -27,6 +27,8 @@ from collections import defaultdict
 from datetime import date, datetime, timezone
 from pathlib import Path
 
+from prose_quorum.files import read_jsonl
+
 ROOT = Path(__file__).resolve().parent.parent  # the checkout
 LOG = ROOT / "usage" / "usage.jsonl"
 PRICES = ROOT / "data/prices.json"
@@ -88,9 +90,7 @@ def record(agent, model, purpose, seconds, billing, tokens=None, cost=None, ok=T
 
 
 def load(since=None):
-    if not LOG.exists():
-        return []
-    rows = [json.loads(l) for l in LOG.read_text().splitlines() if l.strip()]
+    rows = read_jsonl(LOG)
     return [r for r in rows if not since or r["t"][:10] >= since]
 
 

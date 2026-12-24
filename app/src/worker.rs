@@ -388,8 +388,8 @@ fn post_json_within(
     let resp = agent_within(timeout)
         .post(&url)
         .header("Content-Type", "application/json")
-        // The server refuses cross-origin POSTs; this is the app's own origin.
-        .header("Origin", "http://127.0.0.1")
+        // The server refuses cross-origin POSTs, port included; this names its own origin.
+        .header("Origin", base.trim_end_matches('/'))
         .send_json(payload);
     read_json(resp, &url)
 }

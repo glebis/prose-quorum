@@ -40,11 +40,8 @@ def feat_dir(agent=None):
 
 
 def strip_frontmatter(text):
-    try:
-        from prose_quorum.metrics import strip_frontmatter as sf
-        return sf(text)
-    except Exception:
-        return text.split("---", 2)[2].strip() if text.startswith("---") else text
+    from prose_quorum.metrics import strip_frontmatter as sf
+    return sf(text)
 
 
 def questions():
@@ -355,6 +352,20 @@ def family(path):
     return name if Path(path).parent.name == "human" else name.rsplit("-", 1)[0]
 
 
+def pool_summary(k=15, pool="data/pool", agent=None):
+    """What the viewer's rarity panel needs before any text is scored: where the pool pages themselves fall.
+    The same shape as out/shape.json, with no targets. Uses only the features shipped with the repo."""
+    docs, _ = load_pool(ROOT / pool, agent)
+    if len(docs) < 3:
+        raise ValueError("pool too small: run mirror + extract first")
+    X, names, _ = encode([d[2] for d in docs], questions())
+    kk = min(k, len(docs) - 1)
+    groups = {}
+    for (_, g, _), p in zip(docs, rarity_scores(X, X[:0], kk)[0]):
+        groups.setdefault(g, []).append(round(p, 2))
+    return {"k": kk, "n_features": len(names), "n_pool": len(docs), "groups": groups, "targets": [], "per_dimension": {}}
+
+
 def cmd_rarity(a):
     qs = questions()
     docs, missing = load_pool(a.pool, a.agent)
@@ -400,7 +411,7 @@ def page_answers(text, agent=None, n=3, start=0):
     """n independent extraction passes over one text (each cached by text hash + pass number).
     `start` picks other pass numbers, so a re-score is fresh instead of reusing cached answers."""
     import tempfile
-    from concurrent.futures import ThreadPoolExecutor
+    from prose_quorum.acp import carry_job, check_job
     with tempfile.TemporaryDirectory() as d:
         f = Path(d) / "page.en.md"
         f.write_text(text)
@@ -410,7 +421,8 @@ def page_answers(text, agent=None, n=3, start=0):
             except Exception:  # noqa: BLE001 - a failed pass narrows the sample, it does not fail the score
                 return None
         with ThreadPoolExecutor(n) as ex:
-            answers = [a for a in ex.map(one, range(start, start + n)) if a is not None]
+            answers = [a for a in ex.map(carry_job(one), range(start, start + n)) if a is not None]
+    check_job()          # cancelled: say so, instead of "every pass failed"
     if not answers:
         raise RuntimeError("every extraction pass failed")
     return answers

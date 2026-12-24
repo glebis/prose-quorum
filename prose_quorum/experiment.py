@@ -40,6 +40,7 @@ ROOT = Path(__file__).resolve().parent.parent  # the checkout
 from prose_quorum import consensus  # noqa: E402
 from prose_quorum import shape  # noqa: E402
 from prose_quorum import usage as U  # noqa: E402
+from prose_quorum.files import read_jsonl  # noqa: E402
 
 EXP = ROOT / "experiments"
 REVIEWERS = ["claude", "pi-deepseek", "codex-sol", "codex-astra"]   # no Gemini: prepaid credits are not refilled
@@ -71,7 +72,8 @@ def h(s):
 
 
 def pars_of(text):
-    return [p.strip() for p in re.split(r"\n\s*\n", shape.strip_frontmatter(text)) if p.strip()]
+    from prose_quorum.metrics import split_paragraphs
+    return split_paragraphs(shape.strip_frontmatter(text))
 
 
 def join(pars):
@@ -342,7 +344,7 @@ def boot_ci(xs, n=2000, seed=0):
 
 def judgments(name):
     f = EXP / name / "judgments.jsonl"
-    return [json.loads(l) for l in f.read_text().splitlines() if l.strip()] if f.exists() else []
+    return read_jsonl(f)
 
 
 def summary(name):

@@ -27,19 +27,26 @@ POST /api/lint {text, lang} -> humanizer-ru's deterministic gate (humanizer/lint
 POST /api/detect {text, lang} -> the same gate plus an over-correction hint (same shape, one extra key)
      text is the document, or the editor's paragraph list; the list keeps paragraph
      indices aligned with the page, and is the shape both routes want
+GET  /                           -> the start page (home.html): paste a text, recent documents, the example
+GET  /example                    -> the mentoring page, annotated by hand, as an example
+GET  /shape.json                 -> where the pool pages fall on structural rarity (out/shape.json, else computed)
+POST /api/cancel {job}           -> stops the models a request started with the same "job" is waiting for
 GET  /d/<id>                     -> the viewer rendered live for a stored document (404 page if unknown)
 POST /api/doc {text, title?, lang?, path?, origin?} -> {id, url, meta}   (docstore.create)
 GET  /api/docs                   -> [meta + words]
-GET  /api/doc?id=                -> {meta, text}                          (current text)
-POST /api/doc/save {id, path}    -> {path, backup}; path must equal meta.path; 409 no source file, 400 mismatch
+GET  /api/doc?id=                -> {meta, text}                          (current text, frontmatter included)
+POST /api/doc/save {id, path, force?} -> {path, backup}; path must equal meta.path; 409 no source file, 400 mismatch
+     409 {error, changed: true} when the file changed on disk since it was opened, unless force is true
 POST /api/doc/delete {id}        -> {trashed: [...]}                      (macOS Trash)
 POST /api/docs/cleanup {days, dry_run} -> {would_delete|deleted: [meta...]}
-POST /api/history {doc, event, text}
+POST /api/history {doc, event, text}   409 when event.n does not follow the last one (edited in another tab)
      appends the event and writes the current text to out/edited/<doc>.<lang>.md
      (store documents: data/docs/<id>/history.jsonl and edited.<lang>.md; see docstore),
      so `python3 -m prose_quorum.build out/edited/mentoring.en.md` re-measures your edits.
 
-Stand-in for the Tauri backend: these two routes become two Tauri commands.
+Only this machine is served: a request must name 127.0.0.1 or localhost as its Host (a hostname pointed at
+127.0.0.1 is refused), and a POST that carries an Origin must come from this server's own pages.
+Any POST may carry "job": an id the page makes up, to be able to cancel it.
 """
 if __package__ in (None, ""):  # run as a script (python prose_quorum/x.py): make the package importable
     import sys as _sys, pathlib as _pl
@@ -49,12 +56,15 @@ import os
 import re
 import sys
 import tempfile
+import threading
 import time
+import traceback
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from prose_quorum import docstore
+from prose_quorum.files import append_jsonl, read_jsonl
 
 root = Path(__file__).resolve().parent.parent  # the checkout
 HIST, EDITED = root / "history", root / "out/edited"
@@ -68,6 +78,10 @@ def _paragraphs(text) -> bool:
     sends the list and the paragraph indices in a finding stay the ones the DOM uses.
     """
     return isinstance(text, str) or (isinstance(text, list) and all(isinstance(x, str) for x in text))
+
+
+LOCAL = ("127.0.0.1", "localhost", "[::1]")
+_SHAPE = {"lock": threading.Lock(), "body": None}
 STARTED = time.time()
 # Frozen at import, like STARTED: this must describe the code THIS process is
 # running, not the code on disk now. Computed per request it would always match
@@ -212,10 +226,46 @@ class Handler(SimpleHTTPRequestHandler):
         """Named for the call sites that read the answer: did it arrive? `_json` does the guarding."""
         return self._json(code, obj)
 
+    def end_headers(self):
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", "frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
+        super().end_headers()
+
+    def _local(self):
+        """Is this request addressed to this machine by its own name? A web page can point its own hostname at
+        127.0.0.1 after it has loaded and then counts as same-origin here; its Host header still says who it is."""
+        host = self.headers.get("Host")
+        return host is None or re.sub(r":\d+$", "", host.strip().lower()) in LOCAL
+
+    def _guard(self, handle):
+        """Run a handler; an unexpected error is answered with a 500 instead of a dropped connection."""
+        if not self._local():
+            return self._json(403, {"error": "this server only answers as 127.0.0.1 or localhost"})
+        try:
+            return handle()
+        except OSError as e:
+            if isinstance(e, (BrokenPipeError, ConnectionError, TimeoutError)):
+                return None                     # the client left
+            traceback.print_exc()
+            return self._json(500, {"error": str(e)[:300]})
+        except Exception as e:  # noqa: BLE001
+            traceback.print_exc()
+            return self._json(500, {"error": f"{type(e).__name__}: {e}"[:300]})
+
     def do_GET(self):
+        return self._guard(self._get)
+
+    def do_HEAD(self):
+        return self._guard(super().do_HEAD)
+
+    def _get(self):
         u = urlparse(self.path)
         if u.path == "/":
-            return self._root_page()
+            return self._page("home.html")
+        elif u.path == "/example":
+            return self._example_page()
+        elif u.path == "/shape.json":
+            return self._shape_json()
         elif u.path.startswith("/d/"):
             return self._doc_page(u.path[3:])
         elif u.path == "/api/docs":
@@ -229,9 +279,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(404, {"error": "no such document"})
             return self._json(200, {"meta": meta, "text": docstore.current_text(doc)})
         elif u.path in ("/experiments", "/experiments.html"):
-            body = (root / "web/experiments.html").read_text().replace("/*__UI__*/", (root / "web/ui.css").read_text()).encode()
-            self._html(200, body)
-            return
+            return self._page("experiments.html")
         elif u.path == "/api/experiments":
             return self._json(200, self._experiments())
         elif u.path == "/api/experiment":
@@ -244,8 +292,7 @@ class Handler(SimpleHTTPRequestHandler):
             from prose_quorum import experiment
             return self._json(200, experiment.summary(name))
         elif u.path in ("/models", "/models.html"):
-            body = (root / "web/models.html").read_text().replace("/*__UI__*/", (root / "web/ui.css").read_text()).encode()
-            return self._html(200, body)
+            return self._page("models.html")
         elif u.path == "/api/models":
             from prose_quorum import models
             return self._json(200, models.listing())
@@ -261,17 +308,33 @@ class Handler(SimpleHTTPRequestHandler):
             doc = parse_qs(u.query).get("doc", [""])[0]
             if not SAFE.match(doc):
                 return self._json(400, {"error": "bad doc"})
-            f = docstore.reviews_path(doc)
-            lines = f.read_text().splitlines() if f.exists() else []
-            return self._json(200, [json.loads(l) for l in lines if l.strip()])
+            return self._json(200, read_jsonl(docstore.reviews_path(doc)))
         elif u.path == "/api/history":
             doc = parse_qs(u.query).get("doc", [""])[0]
             if not SAFE.match(doc):
                 return self._json(400, {"error": "bad doc"})
-            f = docstore.history_path(doc)
-            lines = f.read_text().splitlines() if f.exists() else []
-            return self._json(200, [json.loads(l) for l in lines if l.strip()])
+            return self._json(200, read_jsonl(docstore.history_path(doc)))
         return super().do_GET()
+
+    def _page(self, name):
+        """A page of its own from web/, with the shared styles inlined."""
+        html = (root / "web" / name).read_text(encoding="utf-8")
+        return self._html(200, html.replace("/*__UI__*/", (root / "web/ui.css").read_text(encoding="utf-8")).encode())
+
+    def _shape_json(self):
+        """out/shape.json when `shape.py rarity` has written one, else the pool alone from the shipped features,
+        so a fresh install has the rarity panel too. Computed once per process (well under a second)."""
+        f = root / "out" / "shape.json"
+        if f.exists():
+            return super().do_GET()
+        with _SHAPE["lock"]:
+            if _SHAPE["body"] is None:
+                try:
+                    from prose_quorum.shape import pool_summary
+                    _SHAPE["body"] = pool_summary()
+                except (ImportError, ValueError, OSError) as e:     # no numpy, or no pool
+                    return self._json(404, {"error": f"structural rarity is not available: {e}"[:300]})
+        return self._json(200, _SHAPE["body"])
 
     def _health(self):
         """Which server is answering, from which checkout, running which code.
@@ -282,8 +345,8 @@ class Handler(SimpleHTTPRequestHandler):
         return {"root": str(root), "pid": os.getpid(), "started": STARTED,
                 "code_mtime": CODE_MTIME}
 
-    def _root_page(self):
-        """`/` renders the mentoring page from template.html, not the stale out/mentoring-lens.html.
+    def _example_page(self):
+        """`/example` renders the mentoring page from template.html, not the stale out/mentoring-lens.html.
 
         render() bakes the current template and ui.css with the same payload build.py writes;
         write=False keeps the page load from rewriting out/metrics.json and out/clean/.
@@ -306,7 +369,7 @@ class Handler(SimpleHTTPRequestHandler):
             from prose_quorum import build
             with tempfile.TemporaryDirectory() as d:
                 f = Path(d) / f"{doc_id}.{meta['lang']}.md"
-                f.write_text(docstore.current_text(doc_id))
+                f.write_text(docstore.page_state(doc_id), encoding="utf-8")   # the page replays the history over it
                 data = build.payload([f], doc_id, with_annotations=False)
             for m in data["metrics"]:
                 m["file"] = f"{doc_id}.{m['lang']}.md"
@@ -344,18 +407,22 @@ class Handler(SimpleHTTPRequestHandler):
         if body.get("path") != meta["path"]:
             return self._json(400, {"error": "path does not match the document's source file"})
         try:
-            return self._json(200, docstore.save(meta["id"]))
+            return self._json(200, docstore.save(meta["id"], force=body.get("force") is True))
+        except docstore.Conflict as e:
+            return self._json(409, {"error": str(e), "changed": True})
         except OSError as e:
             return self._json(500, {"error": str(e)})
 
     def _foreign(self):
         """A POST from a web page on another origin (any site open in the browser could otherwise
-        create a document pointing at a file and save over it). CLI/MCP clients send no Origin."""
+        create a document pointing at a file and save over it). Browsers always send Origin with a POST, so it has to
+        be exactly this server: a page on another localhost port is another program. CLI/MCP clients send none."""
         o = self.headers.get("Origin")
-        return o is not None and not re.match(r"^http://(127\.0\.0\.1|localhost)(:\d+)?$", o)
+        return o is not None and o.lower() != f"http://{self.headers.get('Host', '').strip().lower()}"
 
     def _models_api(self, path):
-        """Model list edits (models.py validates and backs up). No route here ever takes or returns a key."""
+        """Model list edits (models.py validates and backs up). No route here ever takes or returns a key, and none
+        takes a command to run: a custom command is added by editing agents.json."""
         from prose_quorum import models
         b = self._body()
         if b is None:
@@ -364,10 +431,12 @@ class Handler(SimpleHTTPRequestHandler):
             if path == "/api/models/test":
                 return self._json(200, models.test(str(b.get("id", ""))))
             op, i = b.get("op"), str(b.get("id", ""))
+            if b.get("cmd") is not None or b.get("runner") == "custom":
+                return self._json(400, {"error": "a custom command can only be added by editing agents.json"})
             if op == "add":
-                models.add(i, b.get("runner"), b.get("model") or None, b.get("label") or None, b.get("cmd") or None)
+                models.add(i, b.get("runner"), b.get("model") or None, b.get("label") or None)
             elif op == "update":
-                models.update(i, **{k: b[k] for k in ("label", "enabled", "panel", "default", "model", "cmd") if k in b})
+                models.update(i, **{k: b[k] for k in ("label", "enabled", "panel", "default", "model") if k in b})
             elif op == "remove":
                 models.remove(i)
             elif op == "panel":
@@ -379,8 +448,32 @@ class Handler(SimpleHTTPRequestHandler):
         return self._json(200, models.listing())
 
     def do_POST(self):
+        return self._guard(self._post)
+
+    def _cancel(self):
+        from prose_quorum import acp
+        body = self._body()
+        if body is None:
+            return
+        return self._json(200, {"cancelled": acp.cancel(str(body.get("job", "")))})
+
+    def _as_job(self, body, fn):
+        """Run fn as the cancellable job the request names. A cancelled one is answered 409 {cancelled: true}."""
+        from prose_quorum import acp
+        j = body.get("job")
+        try:
+            with acp.job(j if isinstance(j, str) and SAFE.match(j) else None):
+                return self._json(200, fn())
+        except acp.Cancelled:
+            return self._json(409, {"error": "cancelled", "cancelled": True})
+        except Exception as e:  # noqa: BLE001 - an agent can fail in any way; the page shows the reason
+            return self._json(502, {"error": str(e)[:300] or type(e).__name__})
+
+    def _post(self):
         if self._foreign():
             return self._json(403, {"error": "cross-origin request refused"})
+        if urlparse(self.path).path == "/api/cancel":
+            return self._cancel()
         if urlparse(self.path).path in ("/api/doc", "/api/doc/save", "/api/doc/delete", "/api/docs/cleanup"):
             return self._doc_api(urlparse(self.path).path)
         if urlparse(self.path).path in ("/api/models", "/api/models/test"):
@@ -415,15 +508,13 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(400, {"error": "bad event"})
         if not SAFE.match(str(doc)) or not SAFE.match(str(ev.get("lang", ""))):
             return self._json(400, {"error": "bad doc or lang"})
-        hf = docstore.history_path(doc)
-        hf.parent.mkdir(parents=True, exist_ok=True)
-        with hf.open("a") as f:
-            f.write(json.dumps(ev, ensure_ascii=False) + "\n")
-        if isinstance(text, str):
-            ef = docstore.edited_path(doc, ev["lang"])
-            ef.parent.mkdir(parents=True, exist_ok=True)
-            ef.write_text(text)
-        return self._json(200, {"ok": True})
+        try:
+            docstore.append_event(str(doc), ev["lang"], ev, text if isinstance(text, str) else None)
+        except docstore.Conflict as e:
+            return self._json(409, {"error": str(e)})
+        except UnicodeEncodeError:
+            return self._json(400, {"error": "unencodable text"})
+        return self._json(200, {"ok": True, "n": ev["n"]})
 
     def _consortium(self):
         from prose_quorum.acp import agents
@@ -433,10 +524,14 @@ class Handler(SimpleHTTPRequestHandler):
             return
         doc, lang, ids, tpl, pars, lens = (body.get(k) for k in ("doc", "lang", "agents", "template", "paragraphs", "lens"))
         if not (SAFE.match(str(doc)) and SAFE.match(str(lang)) and isinstance(ids, list) and 1 <= len(ids) <= 8
-                and all(a in agents() for a in ids) and tpl in templates()
-                and isinstance(pars, list) and all(isinstance(x, str) for x in pars) and (not lens or lens in lenses())):
+                and all(isinstance(a, str) and a in agents() for a in ids) and isinstance(tpl, str) and tpl in templates()
+                and isinstance(pars, list) and all(isinstance(x, str) for x in pars)
+                and (not lens or (isinstance(lens, str) and lens in lenses()))):
             return self._json(400, {"error": "bad request"})
-        out = consortium(list(dict.fromkeys(ids)), tpl, doc, lang, pars, lens_id=lens or None)
+        from prose_quorum import acp
+        j = body.get("job")
+        with acp.job(j if isinstance(j, str) and SAFE.match(j) else None):
+            out = consortium(list(dict.fromkeys(ids)), tpl, doc, lang, pars, lens_id=lens or None)
         return self._json(200 if out["runs"] else 502, out)
 
     def _shape(self):
@@ -448,10 +543,7 @@ class Handler(SimpleHTTPRequestHandler):
         text, label = body.get("text"), str(body.get("label", "working copy"))[:40]
         if not isinstance(text, str) or not text.strip():
             return self._json(400, {"error": "bad request"})
-        try:
-            return self._json(200, score_text(text, name=label))
-        except Exception as e:  # noqa: BLE001
-            return self._json(502, {"error": str(e)[:300]})
+        return self._as_job(body, lambda: score_text(text, name=label))
 
     def _experiments(self):
         out = []
@@ -489,8 +581,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(400, {"error": "bad request"})
         rec = {k: body.get(k) for k in ("text", "a", "b", "winner", "criterion")}
         rec["t"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
-        with (root / "experiments" / name / "judgments.jsonl").open("a") as f:
-            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        append_jsonl(root / "experiments" / name / "judgments.jsonl", rec)
         return self._json(200, {"ok": True})
 
     def _diagnose(self):
@@ -502,10 +593,7 @@ class Handler(SimpleHTTPRequestHandler):
         text = body.get("text")
         if not isinstance(text, str) or not text.strip():
             return self._json(400, {"error": "bad request"})
-        try:
-            return self._json(200, diagnose_text(text))
-        except Exception as e:  # noqa: BLE001
-            return self._json(502, {"error": str(e)[:300]})
+        return self._as_job(body, lambda: diagnose_text(text))
 
     def _structure_suggest(self):
         """Draft one structural edit for one flagged choice; the viewer shows it, the author decides."""
@@ -517,10 +605,7 @@ class Handler(SimpleHTTPRequestHandler):
         if not (isinstance(pars, list) and all(isinstance(x, str) for x in pars) and isinstance(flag, dict)
                 and all(k in flag for k in ("question", "value", "type", "ai", "human"))):
             return self._json(400, {"error": "bad request"})
-        try:
-            return self._json(200, suggest_structural_edit(pars, flag))
-        except Exception as e:  # noqa: BLE001
-            return self._json(502, {"error": str(e)[:300]})
+        return self._as_job(body, lambda: suggest_structural_edit(pars, flag))
 
     def _lint(self):
         """humanizer-ru's deterministic gate for Russian: errors, warnings, verdict.
@@ -587,19 +672,18 @@ class Handler(SimpleHTTPRequestHandler):
         return self._json(200, out)
 
     def _review(self):
-        from prose_quorum.acp import ACPError, agents
+        from prose_quorum.acp import agents
         from prose_quorum.review import lenses, review, templates
         body = self._body()
         if body is None:
             return
         doc, lang, agent, tpl, pars, lens = (body.get(k) for k in ("doc", "lang", "agent", "template", "paragraphs", "lens"))
-        if not (SAFE.match(str(doc)) and SAFE.match(str(lang)) and agent in agents() and tpl in templates()
-                and isinstance(pars, list) and all(isinstance(x, str) for x in pars) and (not lens or lens in lenses())):
+        if not (SAFE.match(str(doc)) and SAFE.match(str(lang)) and isinstance(agent, str) and agent in agents()
+                and isinstance(tpl, str) and tpl in templates()
+                and isinstance(pars, list) and all(isinstance(x, str) for x in pars)
+                and (not lens or (isinstance(lens, str) and lens in lenses()))):
             return self._json(400, {"error": "bad request"})
-        try:
-            return self._json(200, review(agent, tpl, doc, lang, pars, lens_id=lens or None))
-        except (ACPError, ValueError, OSError) as e:
-            return self._json(502, {"error": str(e)})
+        return self._as_job(body, lambda: review(agent, tpl, doc, lang, pars, lens_id=lens or None))
 
 
 class Server(ThreadingHTTPServer):
@@ -616,7 +700,6 @@ if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
     print(f"http://127.0.0.1:{port}/  (history in {HIST})")
     # Started by the Mac app or launchd, this process has a bare PATH; find claude/codex/pi now, not mid-review.
-    import threading
     from prose_quorum import clipath
     threading.Thread(target=lambda: print("PATH +", clipath.ensure_path() or "nothing", flush=True), daemon=True).start()
     Server(("127.0.0.1", port), Handler).serve_forever()

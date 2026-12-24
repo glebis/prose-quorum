@@ -146,7 +146,7 @@ fn nothing_listening_is_reported_as_a_url() {
 
 #[test]
 fn the_origin_header_is_set_so_the_foreign_check_passes() {
-    // serve.py refuses POSTs whose Origin is not 127.0.0.1/localhost.
+    // serve.py refuses POSTs whose Origin is not its own, port included.
     use std::io::{Read, Write};
     let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let port = l.local_addr().unwrap().port();
@@ -164,7 +164,7 @@ fn the_origin_header_is_set_so_the_foreign_check_passes() {
     });
     let _ = create_doc(&format!("http://127.0.0.1:{port}"), "text", None);
     let req = got.lock().unwrap().to_lowercase();
-    assert!(req.contains("origin: http://127.0.0.1"), "{req}");
+    assert!(req.contains(&format!("origin: http://127.0.0.1:{port}\r\n")), "{req}");
 }
 
 #[test]

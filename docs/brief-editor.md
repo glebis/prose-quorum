@@ -15,7 +15,7 @@ Written 2026-11-25 at the end of the experiments session, for a fresh session to
 - The viewer is **one document baked at build time**. `build.py [file.lang.md ...]` analyses the files
   (metrics, annotations from `annotations.json`, the "after" versions) and injects them into
   `template.html` as `DATA` (`<script id="data">`, replaced at `/*__DATA__*/null`), writing
-  `out/mentoring-lens.html`. `serve.py` serves that file at `/`.
+  `out/mentoring-lens.html`. `serve.py` serves that file at `/example`; `/` is the start page (`web/home.html`).
 - The document's identity is `DATA.doc` (`const DOC` in template.html, around line 1446). History,
   reviews and edits are keyed by it: `history/<doc>.jsonl`, and `out/edited/<doc>.<lang>.md` holds the
   current text (serve.py writes it on every history event).

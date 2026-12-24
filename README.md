@@ -8,9 +8,9 @@ By [Gleb Kalinin](https://glebkalinin.com/) — Berlin-based technologist, AI ed
 
 ## Install
 
-Antigravity CLI support is available as a [source preview](https://github.com/glebis/prose-quorum/tree/release/slim-app#antigravity-cli-reviewer). It isn’t included in the v0.1.0 macOS download.
+Antigravity CLI support is available as a [source preview](https://github.com/glebis/prose-quorum/tree/release/slim-app#antigravity-cli-reviewer). It isn’t included in the v0.1.1 macOS download.
 
-**Mac app.** Download [`Prose-0.1.0-macos-arm64.dmg`](https://github.com/glebis/prose-quorum/releases/latest) from Releases and drag Prose to Applications. It's signed and notarized, and it bundles Python 3.12, numpy and the code, so there's nothing else to install. It needs Apple Silicon; on an Intel Mac, use the command line below. To build it yourself, see [`app/README.md`](app/README.md).
+**Mac app.** Download [`Prose-0.1.1-macos-arm64.dmg`](https://github.com/glebis/prose-quorum/releases/latest) from Releases and drag Prose to Applications. It's signed and notarized, and it bundles Python 3.12, numpy and the code, so there's nothing else to install. It needs Apple Silicon; on an Intel Mac, use the command line below. To build it yourself, see [`app/README.md`](app/README.md).
 
 **Command line.** You need Python 3.12+ with numpy and [uv](https://docs.astral.sh/uv/).
 
@@ -62,7 +62,7 @@ prose-quorum is a local writing reviewer for English and Russian. It catches AI 
 - **Multi-model review with a consensus rule.** Run any mix of models as reviewers. `strict` applies a fix only when at least two models propose the identical rewrite. `agreed` and `loose` go further, with the trade-offs measured below.
 - **Mechanical metrics, no model needed.** These cover sentence rhythm (burstiness), triads, intensifiers, contrast frames, transitions, dashes and repetition. A Russian linter built on [humanizer-ru](https://github.com/smixs/humanizer-ru) is included.
 - **Structural "AI shape" score.** It answers 48 questions about how a page is built (purpose, audience, flow, voices, calls to action) and places the page among human-written and AI-written reference pages with a k-nearest-neighbour rarity percentile. It also names the structural choices that are typical of AI pages and rare in human ones.
-- **Browser editor.** Open any text to see highlights, diffs, an agreement view and a focus mode. Edit inline, accept or undo every fix, and switch between EN and RU side by side.
+- **Browser editor.** Open any text to see highlights, diffs, an agreement view and a focus mode. Edit inline, accept or undo every fix, and switch between EN and RU side by side. A running review can be cancelled.
 - **MCP server.** Any agent can send text and get back an evaluation or a cleaned version (`clean_text`, `evaluate_text`, `open_text`, model management).
 - **Agent skill** for Claude Code, Codex, Cursor and Pi.
 - **Mac app** (`app/`, Rust): a menu-bar front door with a hotkey on selected text.
@@ -70,7 +70,7 @@ prose-quorum is a local writing reviewer for English and Russian. It catches AI 
 
 ## Screens
 
-The browser editor works on one document at a time, in one language or two side by side.
+The start page (`python3 prose_quorum/serve.py`, then http://127.0.0.1:8765) takes a pasted text and lists recent documents. The editor works on one document at a time, in one language or two side by side. For a document opened from a file, **Save to file** keeps the frontmatter, makes a backup, and asks first if the file has changed since you opened it. Code blocks are left alone: they are neither measured nor reviewed.
 
 **Changes** shows every suggested rewrite inline, struck out and replaced. Arrows step through the versions when models disagree.
 
@@ -137,7 +137,7 @@ The sample document is the author's own mentoring page (`data/mentoring.en.md`, 
 | path | what |
 |---|---|
 | `prose.py` | CLI entry point (`python3 prose.py`) |
-| `agents.json` | the models you review with (edit at `/models` or with `prose.py models`) |
+| `agents.json` | the models you review with (edit at `/models` or with `prose.py models`; a custom command can only be added by editing this file) |
 | `prose_quorum/` | the Python package |
 | `prose_quorum/metrics.py` | mechanical measures: rhythm, triads, intensifiers, repetition |
 | `prose_quorum/consensus.py` | consensus rules and clustering |
@@ -146,7 +146,7 @@ The sample document is the author's own mentoring page (`data/mentoring.en.md`, 
 | `prose_quorum/pipeline.py`, `mcp_server.py` | clean/evaluate pipeline and MCP tools |
 | `prose_quorum/serve.py`, `docstore.py`, `build.py` | browser editor server and document store |
 | `prose_quorum/humanizer/` | Russian linter (humanizer-ru submodule) |
-| `web/` | editor, models and experiments pages |
+| `web/` | start, editor, models and experiments pages |
 | `data/templates/`, `data/lenses/`, `data/glossaries/` | review templates (de-AI, jargon), lenses, glossaries |
 | `data/pool/`, `data/shape-questions.*` | reference pool index, features and the structural questions |
 | `app/` | Mac app (Rust) |

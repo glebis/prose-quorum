@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prose Quorum</title>
+<script>
+(function () { let v = {}; try { v = JSON.parse(localStorage.getItem('lens.view')) || {} } catch (e) {}
+  const r = document.documentElement; r.dataset.theme = v.theme || 'light'; if (v.size) r.style.setProperty('--fs', v.size) })();
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:opsz,wght@7..72,400;7..72,600&family=Onest:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/*__UI__*/
+/* page-specific styles; shared tokens and controls live in ui.css */
+body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.5 var(--f-ui) }
+a { color: var(--pencil) }
+.wrap { max-width: 820px; margin: 0 auto; padding: 22px 18px 80px; display: grid; gap: 26px }
+header { display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
+h1 { margin-right: auto }
+h2 { margin: 0 0 8px }
+.lede { color: var(--muted); margin: 0; max-width: 62ch }
+form { display: grid; gap: 10px }
+label { display: grid; gap: 4px; font: 500 var(--t-s) var(--f-ui); color: var(--muted) }
+textarea { min-height: 34vh; resize: vertical; width: 100%; font: 400 var(--t-l)/1.6 var(--f-read) }
+input[type="text"] { width: 100% }
+.acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center }
+.msg { color: var(--muted); font-size: var(--t-s) } .msg.err { color: var(--del) }
+.docs { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--rule) }
+.docs li { display: flex; flex-wrap: wrap; gap: 2px 14px; align-items: baseline; padding: 9px 0; border-bottom: 1px solid var(--rule) }
+.docs a { font-weight: 600; overflow-wrap: anywhere; margin-right: auto }
+.docs span { font-size: var(--t-s); color: var(--muted); font-variant-numeric: tabular-nums }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header>
+    <h1>Prose Quorum</h1>
+    <a class="btn quiet" href="/models">Models</a>
+  </header>
+  <form id="new">
+    <p class="lede">Paste a text to measure it, have models review it, and decide on each suggestion yourself. It stays on this computer, except when you ask a model to read it.</p>
+    <label>Text<textarea id="text" required spellcheck="false" autofocus placeholder="Paste or type. Paragraphs, ## headings, lists and code blocks are kept."></textarea></label>
+    <label>Title (optional)<input type="text" id="title" maxlength="120" autocomplete="off"></label>
+    <div class="acts"><button class="btn solid lg" id="go">Open in the editor</button><span class="msg" id="msg" aria-live="polite"></span></div>
+  </form>
+  <section aria-labelledby="recent-h">
+    <h2 id="recent-h">Recent documents</h2>
+    <div id="recent" aria-live="polite"><p class="msg">Loading…</p></div>
+  </section>
+  <section aria-labelledby="ex-h">
+    <h2 id="ex-h">Example</h2>
+    <p class="lede"><a href="/example">A mentoring page in English and Russian</a>, annotated by hand. Try the editor on it before you set up any models.</p>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const when = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) };
+const SHOWN = 8;
+let docs = [];
+function list(all) {
+  const some = all ? docs : docs.slice(0, SHOWN);
+  $('recent').innerHTML = docs.length ? `<ul class="docs">${some.map(d => `<li><a href="/d/${encodeURIComponent(d.id)}">${esc(d.title || 'Untitled')}</a>
+      <span>${esc((d.lang || '').toUpperCase())} · ${(d.words ?? 0).toLocaleString('en-GB')} words · opened ${esc(when(d.opened || d.created))}</span></li>`).join('')}</ul>
+    ${some.length < docs.length ? `<p><button type="button" class="linkbtn" id="all">Show all ${docs.length}</button></p>` : ''}`
+    : '<p class="msg">Nothing yet. Texts you open appear here and stay until you delete them.</p>';
+  if ($('all')) $('all').onclick = () => { list(true); $('recent').querySelectorAll('a')[SHOWN].focus() };
+}
+fetch('/api/docs', { cache: 'no-store' }).then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
+  .then(d => { docs = d.sort((a, b) => (b.opened || b.created).localeCompare(a.opened || a.created)); list() })
+  .catch(e => { $('recent').innerHTML = `<p class="msg err">Could not load the list: ${esc(e.message)}</p>` });
+$('new').addEventListener('submit', async e => {
+  e.preventDefault();
+  const text = $('text').value, title = $('title').value.trim();
+  const say = (m, err) => { $('msg').className = 'msg' + (err ? ' err' : ''); $('msg').textContent = m };
+  if (!text.trim()) { say('Paste some text first.', true); return $('text').focus() }
+  $('go').disabled = true; say('Opening…');
+  try {
+    const r = await fetch('/api/doc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, ...(title ? { title } : {}) }) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+    location.href = j.url;
+  } catch (x) { say('Could not open it: ' + x.message, true); $('go').disabled = false }
+});
+$('text').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) $('new').requestSubmit() });
+</script>
+</body>
+</html>
