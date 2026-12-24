@@ -103,8 +103,10 @@ def payload(files, doc_id, with_annotations=True, write=True):
 
 
 def render(data):
-    """The viewer HTML with the payload baked in."""
-    blob = json.dumps(data, ensure_ascii=False)
+    """The viewer HTML with the payload baked in.
+
+    `<` is written as \\u003c: the payload sits inside a <script> element, and the text may contain `</script>`."""
+    blob = json.dumps(data, ensure_ascii=False).replace("<", "\\u003c")
     return (root / "web/template.html").read_text().replace("/*__UI__*/", (root / "web/ui.css").read_text()).replace("/*__DATA__*/null", blob)
 
 

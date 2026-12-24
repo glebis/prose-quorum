@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Models · prose-quorum</title>
+<title>Models · Prose Quorum</title>
 <script>
 (function () { let v = {}; try { v = JSON.parse(localStorage.getItem('lens.view')) || {} } catch (e) {}
   const r = document.documentElement; r.dataset.theme = v.theme || 'light'; if (v.size) r.style.setProperty('--fs', v.size) })();
@@ -66,7 +66,7 @@ input[type=text], select { font: var(--t-m) var(--f-ui); color: var(--ink); back
 <div class="wrap">
   <header>
     <h1>Models</h1>
-    <a class="btn quiet" href="/">Back to the editor</a>
+    <a class="btn quiet" href="/">Home</a>
     <button class="btn" id="setupBtn">Run setup</button>
     <button class="btn" id="testAll">Test all on</button>
     <button class="btn solid" id="addBtn">Add model</button>
@@ -105,7 +105,7 @@ input[type=text], select { font: var(--t-m) var(--f-ui); color: var(--ink); back
         </div>
         <label class="f">Name in the list<input type="text" id="edLabel" autocomplete="off"></label>
         <label class="f" id="idRow">Id (used by --agents)<input type="text" id="edId" autocomplete="off" placeholder="pi-deepseek-flash"></label>
-        <label class="f" id="cmdRow" hidden>Command (one argument per line)<textarea id="edCmd" rows="4" style="font:var(--t-s) var(--f-mono);border:1px solid var(--rule);border-radius:var(--r);padding:6px;background:var(--sheet);color:var(--ink)"></textarea></label>
+        <p class="msg" id="cmdRow" hidden style="padding:0">Custom command: its program and arguments can only be changed in <code>agents.json</code>, not from a web page.</p>
         <details><summary class="msg" style="padding:0;cursor:pointer">Command</summary><pre id="edCmdView"></pre></details>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <button class="btn" type="button" id="edTest">Test</button><span id="edRes" class="num"></span>
@@ -171,7 +171,7 @@ let agyRequest = 0;
 function setRunner(r) {
   ++agyRequest;
   runner = r;
-  $('#runner').innerHTML = Object.entries(RUNNERS).map(([k, v]) => `<button type="button" data-r="${k}" aria-pressed="${k === r}">${esc(v)}</button>`).join('');
+  $('#runner').innerHTML = Object.entries(RUNNERS).filter(([k]) => k !== 'custom' || r === 'custom').map(([k, v]) => `<button type="button" data-r="${k}" aria-pressed="${k === r}">${esc(v)}</button>`).join('');
   $('#cmdRow').hidden = r !== 'custom'; $('#edModel').closest('label').hidden = r === 'custom';
   $('#agyModelRow').hidden = r !== 'antigravity-cli'; $('#agyChoicesLabel').hidden = true;
   $('#agyStatus').textContent = ''; $('#agyLoad').disabled = false; $('#agyLoad').textContent = 'Load available models';
@@ -184,7 +184,7 @@ function edit(id) {
   $('#edDel').hidden = !m; $('#idRow').hidden = !!m; $('#edTest').hidden = !m;
   setRunner(m ? m.runner : 'pi');
   $('#edModel').value = m ? (m.model || '').replace(/^openrouter\//, '') : '';
-  $('#edLabel').value = m ? m.label : ''; $('#edId').value = ''; delete $('#edId').dataset.touched; $('#edCmd').value = m && m.runner === 'custom' ? m.cmd.join('\n') : '';
+  $('#edLabel').value = m ? m.label : ''; $('#edId').value = ''; delete $('#edId').dataset.touched;
   $('#edCmdView').textContent = m ? m.cmd.join(' ') : 'filled in from the runner and model id when you save';
   if (m && m.test) showTest(m.test);
   render();
@@ -227,9 +227,8 @@ $('#agyChoices').addEventListener('change', e => {
 $('#edId').addEventListener('input', e => e.target.dataset.touched = 1);
 $('#edForm').addEventListener('submit', async e => {
   e.preventDefault(); $('#edErr').textContent = '';
-  const cmd = $('#edCmd').value.split('\n').map(s => s.trim()).filter(Boolean);
-  const body = sel ? { op: 'update', id: sel, label: $('#edLabel').value.trim(), model: $('#edModel').value.trim() || undefined, cmd: runner === 'custom' ? cmd : undefined }
-    : { op: 'add', id: $('#edId').value.trim(), runner, model: $('#edModel').value.trim(), label: $('#edLabel').value.trim(), cmd: runner === 'custom' ? cmd : undefined };
+  const body = sel ? { op: 'update', id: sel, label: $('#edLabel').value.trim(), model: runner === 'custom' ? undefined : $('#edModel').value.trim() || undefined }
+    : { op: 'add', id: $('#edId').value.trim(), runner, model: $('#edModel').value.trim(), label: $('#edLabel').value.trim() };
   try { M = await api('/api/models', body); const id = sel || body.id; render(); edit(id) } catch (x) { $('#edErr').textContent = x.message }
 });
 $('#edDel').addEventListener('click', async () => {

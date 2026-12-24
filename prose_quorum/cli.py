@@ -43,7 +43,7 @@ ROOT = Path(__file__).resolve().parent.parent  # the checkout
 
 from prose_quorum import charts  # noqa: E402
 from prose_quorum import consensus  # noqa: E402
-from prose_quorum.metrics import analyse, strip_frontmatter  # noqa: E402
+from prose_quorum.metrics import analyse, split_frontmatter, split_paragraphs, strip_frontmatter  # noqa: E402
 
 TTY = sys.stdout.isatty()
 c = lambda code, s: f"\033[{code}m{s}\033[0m" if TTY else s
@@ -65,20 +65,11 @@ def read_input(a):
 
 
 def paragraphs(body):
-    return [p.strip() for p in re.split(r"\n\s*\n", body) if p.strip()]
+    return split_paragraphs(body)
 
 
 def join(pars):
     return "\n\n".join(p for p in pars if p.strip()) + "\n"
-
-
-def split_frontmatter(text):
-    """Return (frontmatter block with its blank line, body). Round-trips, unlike metrics.strip_frontmatter."""
-    if text.startswith("---"):
-        parts = text.split("---", 2)
-        if len(parts) == 3:
-            return "---" + parts[1] + "---\n\n", parts[2].lstrip("\n")
-    return "", text
 
 
 def measure_text(body, lang):
@@ -469,12 +460,35 @@ def api(port, path, body=None, timeout=30):
         raise RuntimeError(f"{detail[:300]} (HTTP {e.code})") from None
 
 
-def server_up(port):
+def server_root(port):
+    """The checkout the server on this port runs from; None when nothing answers, "" when it does not say
+    (something else, or a server from before /api/health)."""
     try:
-        api(port, "/api/docs", timeout=2)
+        return str(api(port, "/api/health", timeout=2)["root"])
+    except (urllib.error.URLError, OSError) as e:
+        return "" if isinstance(getattr(e, "reason", e), TimeoutError) else None
+    except Exception:  # noqa: BLE001 - it answered, but not as our server
+        return ""
+
+
+def other_checkout(port):
+    """The path of another prose-quorum copy serving this port, else None. Its documents are not ours."""
+    r = server_root(port)
+    return r if r and Path(r).resolve() != ROOT else None
+
+
+def server_up(port):
+    r = server_root(port)
+    if r:
         return True
-    except Exception:
+    if r is None:
         return False
+    try:
+        if isinstance(api(port, "/api/docs", timeout=2), list):     # an older serve.py
+            return True
+    except Exception:  # noqa: BLE001
+        pass
+    raise RuntimeError(f"port {port} is in use by another program; stop it or choose another port")
 
 
 def ensure_server(port, wait=15):
@@ -495,7 +509,7 @@ def ensure_server(port, wait=15):
 
 
 def guess_title(text, fallback="Untitled"):
-    for line in text.splitlines():
+    for line in split_frontmatter(text)[1].splitlines():
         s = line.strip().lstrip("#").strip()
         if s:
             return s if len(s) <= 60 else " ".join(s.split()[:8])

@@ -73,8 +73,76 @@ def classify_dash(lang: str, sentence: str, pos: int) -> str:
 
 
 # ---------------------------------------------------------------- parsing
+_YAML_KEY = re.compile(r"""["'\w][^:]*:(?:\s|$)""")
+_YAML_LINE = re.compile(r"""[ \t]|\#|-\ |["'\w][^:]*:(?:\s|$)""", re.X)
+
+
+def split_frontmatter(text: str):
+    """(frontmatter with its fences and the blank lines after it, the rest). The two always join back to `text`.
+
+    Only a YAML block counts. A page that opens with a `---` rule is a page: what follows it is prose, and
+    cutting at the next `---` used to drop everything in between.
+    """
+    lines = text.split("\n")
+    if lines[0].lstrip("\ufeff").rstrip() != "---":
+        return "", text
+    end = next((k for k in range(1, len(lines)) if lines[k].rstrip() == "---"), None)
+    inside = [l for l in lines[1:end or 1] if l.strip()]
+    if end is None or not all(_YAML_LINE.match(l) for l in inside) or (inside and not any(_YAML_KEY.match(l) for l in inside)):
+        return "", text
+    end += 1
+    while end < len(lines) and not lines[end].strip():
+        end += 1
+    front = "\n".join(lines[:end]) + ("\n" if end < len(lines) else "")
+    return front, text[len(front):]
+
+
 def strip_frontmatter(text: str) -> str:
-    return text.split("---", 2)[2].strip() if text.startswith("---") else text
+    front, body = split_frontmatter(text)
+    return body.strip() if front else text
+
+
+FENCE = re.compile(r" {0,3}(`{3,}|~{3,})([^`]*)$")
+LIST = re.compile(r"\s*(?:[-*+]|\d{1,3}[.)])\s")
+
+
+def split_paragraphs(body: str):
+    """Paragraphs of a Markdown body: blank lines separate them, except inside a fenced code block.
+
+    A fence that is never closed is ordinary text, so one stray ``` does not turn the rest into code.
+    """
+    out, cur, lines, i = [], [], body.split("\n"), 0
+
+    def flush():
+        text = "\n".join(cur).strip()
+        if text:
+            out.append(text)
+        cur.clear()
+
+    while i < len(lines):
+        m = FENCE.match(lines[i])
+        if m:
+            mark = m.group(1)
+            close = next((k for k in range(i + 1, len(lines))
+                          if len(lines[k].strip()) >= len(mark) and not lines[k].strip().strip(mark[0])), None)
+            if close is not None:
+                flush()
+                out.append("\n".join(lines[i:close + 1]).rstrip())
+                i = close + 1
+                continue
+        if lines[i].strip():
+            cur.append(lines[i])
+        else:
+            flush()
+        i += 1
+    flush()
+    return out
+
+
+def kind_of(par: str) -> str:
+    """heading | code | list | prose. The viewer reads this from the metrics; it does not decide again."""
+    return ("heading" if par.startswith("#") else "code" if "\n" in par and FENCE.match(par.split("\n", 1)[0])
+            else "list" if LIST.match(par) else "prose")
 
 
 def split_sentences(par: str):
@@ -82,7 +150,7 @@ def split_sentences(par: str):
     if par.startswith("#"):
         yield 0, len(par)
         return
-    if par.lstrip().startswith("- "):
+    if LIST.match(par):
         pos = 0
         for line in par.split("\n"):
             yield pos, pos + len(line)
@@ -165,13 +233,16 @@ def self_check(lang: str, par: str, quote: str, fix: str):
 def analyse(path: Path):
     lang = path.stem.split(".")[-1]
     body = strip_frontmatter(path.read_text())
-    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", body) if p.strip()]
+    paragraphs = split_paragraphs(body)
     out_pars, lengths, tokens = [], [], []
     totals = {k: 0 for k in RULES} | {"dash_parenthetical": 0, "dash_grammatical": 0, "bold_lead": 0}
 
     for pi, par in enumerate(paragraphs):
-        kind = "heading" if par.startswith("#") else "list" if par.startswith("- ") else "prose"
+        kind = kind_of(par)
         sents = []
+        if kind == "code":          # not prose: no sentences, no words, no rule hits
+            out_pars.append({"i": pi, "kind": kind, "text": par, "sentences": sents})
+            continue
         for s, e in split_sentences(par):
             text = par[s:e]
             words = WORD.findall(text)
@@ -190,14 +261,14 @@ def analyse(path: Path):
 
     n_words = len(tokens)
     per_k = lambda x: round(1000 * x / n_words, 2) if n_words else 0
-    mean = statistics.mean(lengths)
-    sd = statistics.pstdev(lengths)
+    mean = statistics.mean(lengths) if lengths else 0      # only headings or code: nothing to average
+    sd = statistics.pstdev(lengths) if lengths else 0
     doc = {
         "words": n_words,
         "sentences": len(lengths),
         "sent_len_mean": round(mean, 1),
         "sent_len_sd": round(sd, 1),
-        "burstiness_cv": round(sd / mean, 2),  # low = uniform rhythm (AI-ish)
+        "burstiness_cv": round(sd / mean, 2) if mean else 0,  # low = uniform rhythm (AI-ish)
         "mtld": mtld(tokens),
         **{f"{k}_per_1k": per_k(v) for k, v in totals.items()},
         "counts": totals,

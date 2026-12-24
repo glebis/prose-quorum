@@ -58,8 +58,8 @@ class CostCap(Exception):
 
 # ---------- small helpers
 def pars_of(text):
-    from prose_quorum import shape
-    return [p.strip() for p in re.split(r"\n\s*\n", shape.strip_frontmatter(text)) if p.strip()]
+    from prose_quorum.metrics import split_paragraphs, strip_frontmatter
+    return split_paragraphs(strip_frontmatter(text))
 
 
 def join(pars):
@@ -111,12 +111,8 @@ def record_event(doc_id, lang, ev, slots, events):
     """Append one history event exactly as the browser's record() does, and keep edited.<lang>.md current."""
     ev["n"] = (events[-1]["n"] if events else 0) + 1
     ev["t"] = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    docstore.append_event(doc_id, lang, ev, join(slots))      # Conflict if someone edits it in the browser meanwhile
     events.append(ev)
-    hf = docstore.history_path(doc_id)
-    hf.parent.mkdir(parents=True, exist_ok=True)
-    with hf.open("a") as f:
-        f.write(json.dumps(ev, ensure_ascii=False) + "\n")
-    docstore.edited_path(doc_id, lang).write_text(join(slots))
 
 
 def clusters_summary(cl, limit=60):
@@ -126,7 +122,8 @@ def clusters_summary(cl, limit=60):
         fixes = {}
         for it in c["items"]:
             if it.get("fix") is not None and it["cat"] != "keep":
-                fixes.setdefault(consensus.norm(it["fix"]), {"fix": it["fix"], "by": []})["by"] += it["who"]
+                by = fixes.setdefault(consensus.norm(it["fix"]), {"fix": it["fix"], "by": []})["by"]
+                by += [w for w in it["who"] if w not in by]
         first = c["items"][0]
         out.append({"paragraph": c["p"] + 1, "quote": c["text"], "agreement": c["level"], "flagged_by": c["flag"],
                     "keep_votes": c["keep"], "category": first.get("cat"), "why": first.get("why", "")[:300],

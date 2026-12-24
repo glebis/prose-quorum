@@ -85,18 +85,20 @@ def list_docs() -> dict[str, Any]:
 
 @mcp.tool()
 @reported
-def save_doc(id: str) -> dict[str, Any]:
+def save_doc(id: str, overwrite_changed: bool = False) -> dict[str, Any]:
     """OVERWRITES the document's source file with its current edited text, after copying the file as it is on disk
     to a timestamped backup under data/docs/<id>/backups/. Only works for documents opened with open_file; others
-    return an error. Ask the user before calling. Result: {path, backup}."""
+    return an error. If the file changed on disk since it was opened, the call is refused with {error, changed: true}:
+    tell the user, and pass overwrite_changed=true only if they say so. Ask the user before calling.
+    Result: {path, backup}."""
     try:
         prose.ensure_server(PORT)
         meta = prose.api(PORT, "/api/doc?id=" + quote(id))["meta"]
         if not meta.get("path"):
             return {"error": "this document has no source file; only documents opened with open_file can be saved"}
-        return prose.api(PORT, "/api/doc/save", {"id": id, "path": meta["path"]})
+        return prose.api(PORT, "/api/doc/save", {"id": id, "path": meta["path"], "force": overwrite_changed is True})
     except RuntimeError as e:
-        return {"error": str(e)}
+        return {"error": str(e), **({"changed": True} if "on disk" in str(e) or "no longer there" in str(e) else {})}
 
 
 @mcp.tool()
@@ -119,8 +121,13 @@ def doc_url(doc_id):
 
 def finish(result):
     if isinstance(result, dict) and result.get("id"):
-        result["url"] = doc_url(result["id"])
-        result["url_note"] = "open in the browser editor to see every change (each can be undone) and the reviews; needs serve.py running"
+        other = prose.other_checkout(PORT)     # its server reads its own data/docs: this id would be a 404 there
+        if other:
+            result["url_note"] = (f"no link: the server on port {PORT} belongs to another copy of prose-quorum ({other}), which "
+                                  f"does not have this document. Stop it, or set PROSE_EVAL_PORT to a free port.")
+        else:
+            result["url"] = doc_url(result["id"])
+            result["url_note"] = "open in the browser editor to see every change (each can be undone) and the reviews; needs serve.py running"
     return result
 
 
@@ -255,13 +262,13 @@ def available_models(runner: str = "antigravity-cli") -> dict[str, Any]:
 
 @mcp.tool()
 @reported
-def add_model(id: str, runner: str, model: str | None = None, label: str | None = None,
-              cmd: list[str] | None = None) -> dict[str, Any]:
-    """Add a model. runner: claude | claude-acp | codex | pi | gemini | antigravity-cli | custom. model: the runner's model id
-    (codex: gpt-6.2-sol; pi: an OpenRouter id such as deepseek/deepseek-flash-latest). cmd only for custom.
+def add_model(id: str, runner: str, model: str | None = None, label: str | None = None) -> dict[str, Any]:
+    """Add a model. runner: claude | claude-acp | codex | pi | gemini | antigravity-cli. model: the runner's model id
+    (codex: gpt-6.2-sol; pi: an OpenRouter id such as deepseek/deepseek-flash-latest). A custom command can only be
+    added by the person, in agents.json.
     The command, billing and parser are filled in. Gemini models start off (no prepaid credit). Test it with test_model."""
     from prose_quorum import models
-    models.add(id, runner, model, label, cmd)
+    models.add(id, runner, model, label)
     return {"models": models.listing()}
 
 

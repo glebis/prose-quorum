@@ -14,16 +14,122 @@ refused and file reads/writes are not offered.
 if __package__ in (None, ""):  # run as a script (python prose_quorum/x.py): make the package importable
     import sys as _sys, pathlib as _pl
     _sys.path.insert(0, str(_pl.Path(__file__).resolve().parent.parent))
+import contextlib
+import contextvars
 import json
 import os
+import signal
 import subprocess
 import tempfile
 import threading
 from pathlib import Path
 
+VERSION = "0.1.1"
+
 
 class ACPError(RuntimeError):
     pass
+
+
+class Cancelled(ACPError):
+    pass
+
+
+# ---------- jobs: what a person can stop. The server opens one per request that names it (see serve.py);
+# every agent process started inside it, on any thread, is registered, and cancel() kills them all.
+class _Job:
+    def __init__(self):
+        self.procs, self.cancelled, self.lock = set(), False, threading.Lock()
+
+
+_JOBS = {}
+_job = contextvars.ContextVar("job", default=None)
+
+
+@contextlib.contextmanager
+def job(job_id):
+    """Run a block as the cancellable job `job_id` (None: not cancellable)."""
+    if not job_id:
+        yield
+        return
+    j = _JOBS[job_id] = _Job()
+    token = _job.set(j)
+    try:
+        yield
+    finally:
+        _job.reset(token)
+        if _JOBS.get(job_id) is j:
+            del _JOBS[job_id]
+
+
+def cancel(job_id):
+    """Stop a running job. False when there is no such job (it has just finished)."""
+    j = _JOBS.get(job_id)
+    if not j:
+        return False
+    with j.lock:
+        j.cancelled = True
+        procs = list(j.procs)
+    for p in procs:
+        _kill(p)
+    return True
+
+
+def check_job():
+    j = _job.get()
+    if j and j.cancelled:
+        raise Cancelled("cancelled")
+
+
+def carry_job(fn):
+    """`fn` for a thread pool: worker threads do not inherit the caller's job by themselves."""
+    j = _job.get()
+
+    def run(*a, **k):
+        token = _job.set(j)
+        try:
+            return fn(*a, **k)
+        finally:
+            _job.reset(token)
+    return run
+
+
+def _kill(proc):
+    """Kill an agent and what it started: these CLIs are often a launcher around the real process."""
+    try:
+        if hasattr(os, "killpg"):
+            os.killpg(proc.pid, signal.SIGKILL)
+        else:
+            proc.kill()
+    except (OSError, ProcessLookupError):
+        pass
+
+
+@contextlib.contextmanager
+def _started(cmd, **kw):
+    """Popen in its own process group, registered with the current job, always gone afterwards."""
+    check_job()
+    proc = subprocess.Popen(cmd, start_new_session=True, text=True, encoding="utf-8", **kw)
+    j = _job.get()
+    if j:
+        with j.lock:
+            j.procs.add(proc)
+            late = j.cancelled
+        if late:
+            _kill(proc)
+    try:
+        yield proc
+    finally:
+        _kill(proc)
+        proc.wait()
+        for pipe in (proc.stdin, proc.stdout):
+            try:
+                pipe and pipe.close()
+            except OSError:
+                pass
+        if j:
+            with j.lock:
+                j.procs.discard(proc)
 
 
 def resolve(cmd):
@@ -96,19 +202,27 @@ def ask(cmd, prompt, cwd=None, timeout=300, on_chunk=None, log=None, env=None, a
     If `usage` is a dict it is filled with what the agent reports: tokens, cost, model."""
     usage = usage if usage is not None else {}
     cmd = resolve(cmd)
-    cwd = str(cwd or tempfile.mkdtemp(prefix="lens-acp-"))  # empty dir: no repo context
-    err = open(log, "a") if log else subprocess.DEVNULL
     child_env = {**os.environ, **(env or {})}
     for key in drop_env:
         child_env.pop(key, None)
-    try:
-        proc = subprocess.Popen(cmd, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                stderr=err, text=True, encoding="utf-8", bufsize=1,
-                                env=child_env)
-    finally:
-        if log:
-            err.close()
-    timer = threading.Timer(timeout, proc.kill)
+    with contextlib.ExitStack() as stack:
+        if not cwd:                                            # empty dir: no repo context
+            cwd = stack.enter_context(tempfile.TemporaryDirectory(prefix="lens-acp-", ignore_cleanup_errors=True))
+        err = stack.enter_context(open(log, "a")) if log else subprocess.DEVNULL
+        proc = stack.enter_context(_started(cmd, cwd=str(cwd), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                            stderr=err, bufsize=1, env=child_env))
+        try:
+            return _converse(proc, prompt, str(cwd), timeout, on_chunk, auth, usage, session_mode, session_model)
+        except (OSError, ValueError) as e:                     # the agent died while being written to
+            check_job()
+            raise ACPError(f"{os.path.basename(cmd[0])} stopped answering: {e}") from None
+        except ACPError:
+            check_job()
+            raise
+
+
+def _converse(proc, prompt, cwd, timeout, on_chunk, auth, usage, session_mode=None, session_model=None):
+    timer = threading.Timer(timeout, _kill, [proc])
     timer.start()
     next_id, reply = [0], []
 
@@ -159,7 +273,7 @@ def ask(cmd, prompt, cwd=None, timeout=300, on_chunk=None, log=None, env=None, a
     try:
         init = call("initialize", {"protocolVersion": 1,
                                    "clientCapabilities": {"fs": {"readTextFile": False, "writeTextFile": False}, "terminal": False},
-                                   "clientInfo": {"name": "prose-lens", "version": "0.1.0"}})
+                                   "clientInfo": {"name": "prose-quorum", "version": VERSION}})
         if auth:  # e.g. Gemini CLI: say which of its sign-in methods to use
             call("authenticate", {"methodId": auth})
         try:
@@ -199,18 +313,6 @@ def ask(cmd, prompt, cwd=None, timeout=300, on_chunk=None, log=None, env=None, a
         return "".join(reply)
     finally:
         timer.cancel()
-        try:
-            proc.stdin.close()
-        except OSError:
-            pass
-        proc.terminate()
-        try:
-            proc.wait(5)
-        except subprocess.TimeoutExpired:
-            proc.kill()
-            proc.wait()
-        finally:
-            proc.stdout.close()
 
 
 AGENTS_FILE = Path(__file__).resolve().parent.parent / "agents.json"
@@ -249,7 +351,7 @@ def agents():
     for k, v in cfg.items():
         if k.startswith("_"):   # "_default" and other file-level settings
             continue
-        cmd = [str(root / c) if c.startswith("./") else c for c in v["cmd"]]
+        cmd = models.no_tools([str(root / c) if c.startswith("./") else c for c in v["cmd"]])
         out[k] = {"label": v.get("label", k), "cmd": cmd, "auth": v.get("auth"), "secrets": v.get("secrets", []),
                   "mode": v.get("mode", "acp"), "output_file": v.get("output_file"), "parse": v.get("parse"),
                   "model": v.get("model"), "billing": v.get("billing", "api"),
@@ -320,19 +422,20 @@ def ask_print(cmd, prompt, timeout=300, on_chunk=None, log=None, env=None, outpu
     with tempfile.TemporaryDirectory(prefix="lens-print-") as d:
         out_path = Path(d) / "answer.txt"
         full = cmd + ([output_file, str(out_path)] if output_file else []) + (["-"] if output_file else [])
-        err = open(log, "a") if log else subprocess.DEVNULL
-        try:
-            r = subprocess.run(full, input=prompt, cwd=d, capture_output=False, stdout=subprocess.PIPE, stderr=err,
-                               text=True, encoding="utf-8", timeout=timeout, env={**os.environ, **(env or {})})
-        except subprocess.TimeoutExpired:
-            raise ACPError(f"{cmd[0]}: no answer within {timeout}s")
-        finally:
-            if log:
-                err.close()
-        parsed = PARSERS[parse](r.stdout or "", usage) if parse else None
-        text = out_path.read_text() if output_file and out_path.exists() else parsed if parse else r.stdout
-        if r.returncode != 0 or not text.strip():
-            raise ACPError(f"{cmd[0]} exited {r.returncode}: {(r.stdout or '').strip()[-300:]}")
+        with contextlib.ExitStack() as stack:
+            err = stack.enter_context(open(log, "a")) if log else subprocess.DEVNULL
+            proc = stack.enter_context(_started(full, cwd=d, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=err,
+                                                env={**os.environ, **(env or {})}))
+            try:
+                stdout = proc.communicate(prompt, timeout=timeout)[0] or ""
+            except subprocess.TimeoutExpired:
+                raise ACPError(f"{cmd[0]}: no answer within {timeout}s") from None
+            code = proc.returncode
+        check_job()
+        parsed = PARSERS[parse](stdout, usage) if parse else None
+        text = out_path.read_text() if output_file and out_path.exists() else parsed if parse else stdout
+        if code != 0 or not text.strip():
+            raise ACPError(f"{cmd[0]} exited {code}: {stdout.strip()[-300:]}")
         if on_chunk:
             on_chunk(text)
         return text

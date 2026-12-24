@@ -14,17 +14,17 @@ if __package__ in (None, ""):  # run as a script (python prose_quorum/x.py): mak
 import argparse
 import json
 import re
-import threading
 import time
+import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
-from prose_quorum.acp import agents, ask_agent
-from prose_quorum.metrics import self_check, strip_frontmatter
+from prose_quorum.acp import agents, ask_agent, carry_job
+from prose_quorum.files import append_jsonl, locked
+from prose_quorum.metrics import kind_of, self_check, split_paragraphs, strip_frontmatter
 
 root = Path(__file__).resolve().parent.parent  # the checkout
-WRITE = threading.Lock()   # consortium runs append to the same jsonl from several threads
 LANG_NAME = {"en": "English", "ru": "Russian"}
 
 
@@ -107,29 +107,59 @@ def lens_block(lens, rows):
 
 
 def build_prompt(tpl, lang, paragraphs, lens=None, rows=None):
-    numbered = "\n\n".join(f"[{i}] {t}" for i, t in enumerate(paragraphs) if t.strip())
+    numbered = "\n\n".join(f"[{i}] {t}" for i, t in enumerate(paragraphs) if t.strip() and kind_of(t) != "code")
     cats = tpl["meta"]["categories"] + (["terminology"] if lens else [])
     return lens_block(lens, rows) + (tpl["body"].replace("{max_items}", str(tpl["meta"].get("max_items", 12)))
             .replace("{categories}", ", ".join(cats))
             .replace("{lang_name}", LANG_NAME.get(lang, lang))
-            .replace("{paragraphs}", numbered))
+            .replace("{paragraphs}", numbered)
+            + "\n\nIf the words you quote occur more than once in their paragraph, make the quote longer (and the "
+              "fix with it) until it occurs only once.")
 
 
 def parse(text):
-    if re.fullmatch(r"\s*\[\s*\]\s*", text):
-        return []  # A reviewer may return a bare JSON array with no suggestions.
-    m = re.search(r"```(?:json)?\s*(\[.*?\])\s*```", text, re.S) or re.search(r"(\[\s*\{.*\}\s*\])", text, re.S)
-    if not m:
-        raise ValueError("no JSON array in the agent's answer")
-    return json.loads(m.group(1))
+    """The JSON array in an agent's answer, fenced or not. An empty array is an answer: nothing to flag."""
+    dec, empty, broken = json.JSONDecoder(), False, None
+    for m in re.finditer(r"\[(?=\s*[{\]])", text):
+        try:
+            got = dec.raw_decode(text, m.start())[0]
+        except ValueError as e:
+            broken = broken or e
+            continue
+        if got:
+            return got
+        empty = True
+    if empty:
+        return []
+    raise ValueError(f"the agent's answer is not valid JSON ({broken})" if broken else "no JSON array in the agent's answer")
+
+
+SEVERITY = {"low": 1, "minor": 1, "medium": 2, "moderate": 2, "high": 3, "major": 3, "critical": 3}
+
+
+def severity(x):
+    """0-3 from whatever the model wrote: 2, "2", 2.0, "high". Anything else counts as 1."""
+    if isinstance(x, str) and x.strip().lower() in SEVERITY:
+        return SEVERITY[x.strip().lower()]
+    try:
+        return max(0, min(3, int(float(x))))
+    except (TypeError, ValueError, OverflowError):
+        return 1
 
 
 def validate(raw, lang, paragraphs, cats, run):
     items, rejected = [], []
     for k, it in enumerate(raw):
         why_not = None
+        if not isinstance(it, dict):
+            rejected.append({"item": {"quote": str(it)[:200]}, "reason": "not an object"})
+            continue
         p, quote = it.get("p"), it.get("quote") or ""
-        if not isinstance(p, int) or not 0 <= p < len(paragraphs):
+        if isinstance(p, str) and p.strip().isdigit():
+            p = int(p)
+        if not isinstance(quote, str):
+            why_not = "quote is not text"
+        elif not isinstance(p, int) or not 0 <= p < len(paragraphs):
             why_not = "paragraph number out of range"
         elif not quote or quote not in paragraphs[p]:
             hit = next((i for i, t in enumerate(paragraphs) if quote and quote in t), None)
@@ -139,6 +169,8 @@ def validate(raw, lang, paragraphs, cats, run):
                 p = hit  # right words, wrong paragraph number: trust the words
         if not why_not and it.get("cat") not in cats:
             why_not = f'unknown category {it.get("cat")!r}'
+        if not why_not and kind_of(paragraphs[p]) == "code":
+            why_not = "the quote is in a code block"
         fix = it.get("fix")
         if not why_not and fix is not None and not isinstance(fix, str):
             why_not = "fix is not text"
@@ -146,7 +178,7 @@ def validate(raw, lang, paragraphs, cats, run):
             rejected.append({"item": it, "reason": why_not})
             continue
         out = {"id": f"{run}-{k}", "lang": lang, "p": p, "quote": quote, "cat": it["cat"],
-               "sev": max(0, min(3, int(it.get("sev") or 1))), "pattern": str(it.get("pattern", ""))[:60],
+               "sev": severity(it.get("sev", 1)), "pattern": str(it.get("pattern", ""))[:60],
                "why": str(it.get("why", "")), "hint": str(it.get("hint", "")),
                "fix": None if it["cat"] == "keep" else fix}
         if out["fix"]:
@@ -170,7 +202,7 @@ def review(agent_id, template_id, doc, lang, paragraphs, on_chunk=None, lens_id=
     agent, tpl = agents()[agent_id], templates()[template_id]
     lens = lenses()[lens_id] if lens_id else None
     rows = glossary(lens["glossary"]) if lens and lens.get("glossary") else []
-    run = f"{agent_id}-{lang}-{int(time.time())}"
+    run = f"{agent_id}-{lang}-{int(time.time())}-{uuid.uuid4().hex[:4]}"
     t0 = time.time()
     answer = ask_agent(agent_id, build_prompt(tpl, lang, paragraphs, lens, rows), purpose=f"review:{template_id}", timeout=600, on_chunk=on_chunk,
                        log=root / "reviews" / "agent.log")
@@ -190,9 +222,8 @@ def review(agent_id, template_id, doc, lang, paragraphs, on_chunk=None, lens_id=
         rec["consortium"] = group
     from prose_quorum import docstore
     rf = docstore.reviews_path(doc)
-    rf.parent.mkdir(parents=True, exist_ok=True)
-    with WRITE, rf.open("a") as f:
-        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    with locked(rf):            # consortium runs append to the same file from several threads
+        append_jsonl(rf, rec)
     return rec
 
 
@@ -206,7 +237,7 @@ def consortium(agent_ids, template_id, doc, lang, paragraphs, lens_id=None):
         except Exception as e:  # noqa: BLE001 - report per agent, keep the rest
             return {"agent": a, "error": str(e)[:400]}
     with ThreadPoolExecutor(max_workers=len(agent_ids)) as ex:
-        res = list(ex.map(one, agent_ids))
+        res = list(ex.map(carry_job(one), agent_ids))
     return {"consortium": group, "runs": [r["rec"] for r in res if "rec" in r],
             "errors": [{"agent": r["agent"], "error": r["error"]} for r in res if "error" in r]}
 
@@ -223,7 +254,7 @@ if __name__ == "__main__":
     a = ap.parse_args()
     f = Path(a.file)
     doc, lang = f.stem.split(".")[0], f.stem.split(".")[-1]
-    pars = [p.strip() for p in re.split(r"\n\s*\n", strip_frontmatter(f.read_text())) if p.strip()]
+    pars = split_paragraphs(strip_frontmatter(f.read_text()))
     if a.agents:
         out = consortium([x.strip() for x in a.agents.split(",") if x.strip()], a.template, doc, lang, pars, lens_id=a.lens)
         for r in out["runs"]:

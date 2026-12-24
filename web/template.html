@@ -1,6 +1,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mentoring Prose Lens</title>
+<title>Prose Quorum</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <script>
 // View prefs, applied before first paint: theme (light by default), text size, page width, map.
@@ -390,8 +390,16 @@ body.focusing { overflow: hidden } body.focusing .focus { display: block }
 .frev select { max-width: 14em }
 .frev .msg { font-size: 0.78rem } .frev .msg.err { color: var(--del) }
 /* the live status must not push the toolbar onto another row: clip it, full text in the title */
-.frevmsg { flex: 0 1 auto; min-width: 0; max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-@media (max-width: 760px) { .frevmsg { max-width: 8ch } }
+.frevmsg.err { max-width: 40ch }
+.savebar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 10px 16px; border: 1px solid var(--del); border-radius: var(--r-lg); background: var(--del-bg); font-size: var(--t-m) }
+.savebar span { flex: 1 1 30ch }
+.par .gone { color: var(--muted); font: 0.85rem var(--f-ui) }
+.md-line { display: block } .md-gap { display: block; height: 0.9em }
+.md-code { display: block; white-space: pre-wrap; font: 0.85rem/1.55 var(--f-mono); background: var(--faint); border-radius: var(--r); padding: 10px 12px }
+.md-c { font: 0.86em var(--f-mono); background: var(--faint); border-radius: 3px; padding: 0 3px }
+.md-link { color: var(--pencil); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px }
+.frevmsg { flex: 0 1 auto; min-width: 0; max-width: 24ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+@media (max-width: 760px) { .frevmsg { max-width: 12ch } }
 .src { font: 0.72rem var(--f-mono); color: var(--muted) }
 @media (max-width: 760px) { .fpos { position: static; flex-direction: row; gap: 0.6em; margin: 0 0 4px }
   .fcount { position: static; display: inline; margin-left: 0.4em } .fedit { font-size: 1.25rem } }
@@ -425,7 +433,7 @@ body.focusing { overflow: hidden } body.focusing .focus { display: block }
 <div class="wrap">
   <div class="bar" role="toolbar" aria-label="Document tools">
     <div class="ttl">
-      <h1>Mentoring Prose Lens</h1>
+      <h1>Example: mentoring page</h1>
       <details class="view ctx" id="ctx">
         <summary class="ctxlink" title="Source, key numbers and what the marks mean"><span id="ctxsum"></span><span class="caret" aria-hidden="true">▾</span></summary>
         <div class="viewpop ctxpop">
@@ -460,6 +468,7 @@ body.focusing { overflow: hidden } body.focusing .focus { display: block }
           <div class="menu">
             <button type="button" class="btn quiet" id="newdoc" title="Open a new text in the editor">New text</button>
             <button type="button" class="btn quiet" id="docs" title="Pasted and opened documents">Documents</button>
+            <a class="btn quiet" id="home" href="/" title="Start page: paste a text, recent documents, the example">Home</a>
             <button type="button" class="btn quiet" id="download" title="Download the edited text as Markdown">Download</button>
           </div>
           <label class="tog" title="Grey dotted underlines where metrics.py's pattern rules fired. No model has judged these spots."><input type="checkbox" id="rules"> Show raw rule hits</label>
@@ -477,6 +486,7 @@ body.focusing { overflow: hidden } body.focusing .focus { display: block }
     </div>
   </div>
 
+  <section class="savebar" id="savebar" role="alert" hidden></section>
   <section class="emptynote" id="emptynote" aria-live="polite" hidden></section>
   <section class="agreebar" id="agreebar" aria-label="Model agreement" hidden></section>
   <section class="autobar" id="autobar" aria-label="Auto revision" hidden></section>
@@ -644,11 +654,19 @@ function isEdited(lang, p) {
   try { const u = undoneSet(); return F.events.some(e => e.type === 'edit' && e.source === 'manual' && e.lang === lang && e.p === p && !u.has(e.n)) }
   catch (err) { return false }   // first render runs before the history exists
 }
+// A remark can quote words that are only in the text you have now: a review of a page that already has fixes
+// applied reads the working text. Such a paragraph is shown as it reads now, like one you edited by hand;
+// marking up the original would leave those remarks out.
+function readsNewText(lang, p) {
+  const its = ITEMS.filter(i => i.lang === lang && i.p === p && i.start < 0); if (!its.length) return false;
+  try { const t = working().texts[lang][p]; return its.some(i => t.includes(i.quote)) } catch (err) { return false }
+}
 function editedView(lang, p) {
-  if (!isEdited(lang, p)) return null;
+  if (!isEdited(lang, p) && !readsNewText(lang, p)) return null;
   const text = working().texts[lang][p], D = decisions(), out = { text, live: [], changed: [], resolved: [] };
   for (const it of ITEMS) {
-    if (it.lang !== lang || it.p !== p || it.start < 0 || D[it.id] || state.off.has(it.cat)) continue;
+    if (it.lang !== lang || it.p !== p || D[it.id] || state.off.has(it.cat)) continue;
+    if (it.start < 0 && !text.includes(it.quote)) continue;
     const at = text.indexOf(it.quote);
     if (at >= 0) { out.live.push({ ...it, start: at, end: at + it.quote.length, status: 'live' }); continue }
     const fz = fuzzy(lang, p, it.quote, text), st = classify(fz.sim);
@@ -749,12 +767,14 @@ function staleFinding(lang, i) {
   if (!i.quoted) return false;
   return !(i.excerpt && cur.includes(i.excerpt));
 }
+// the paragraph list with code blocks blanked, so indices stay the page's
+const proseOnly = lang => working().texts[lang].map((t, p) => M[lang].paragraphs[p].kind === 'code' ? '' : t);
 async function refreshLint(lang) {
   if (lang !== 'ru') { delete LSTATE[lang]; renderLint(); return }
   if (!location.protocol.startsWith('http')) { delete LSTATE[lang]; LINT[lang] = { skipped: true }; renderLint(); return }
   // the paragraph LIST, not a blank-line join: joining drops an empty paragraph, and every
   // finding after it then names a paragraph one too early — including the "edited" badge
-  const pars = working().texts[lang];
+  const pars = proseOnly(lang);
   const seq = (LINT_SEQ[lang] = (LINT_SEQ[lang] || 0) + 1);   // only the newest request may paint
   LSTATE[lang] = 'checking'; renderLint(); renderStatChips();
   try {
@@ -886,7 +906,10 @@ function endEdit(save) {
   const ed = document.querySelector(`#p-${g.lang}-${g.p} .pedit`);
   const cur = working().texts[g.lang][g.p];
   // one paragraph stays one paragraph: blank lines would split it and shift every later remark
-  const next = ed ? ed.innerText.replace(/ /g, ' ').replace(/\n\s*\n+/g, '\n').replace(/\s+$/, '').replace(/^\s+/, '') : cur;
+  // (a code block, or a paragraph that already holds several, keeps its blank lines)
+  const typed = ed ? ed.innerText.replace(/\u00a0/g, ' ') : cur;
+  const blanks = /\n\s*\n/.test(cur) || M[g.lang].paragraphs[g.p].kind === 'code';
+  const next = ed ? (blanks ? typed : typed.replace(/\n\s*\n+/g, '\n')).trim() : cur;
   if (save && next !== cur) record({ type: 'edit', source: 'manual', lang: g.lang, p: g.p, before: cur, after: next });
   renderGalley(); renderMap();
   const el = document.getElementById(`p-${g.lang}-${g.p}`); el && el.focus && el.focus({ preventScroll: true });
@@ -901,7 +924,7 @@ for (const it of ITEMS) {
   it.start = t.indexOf(it.quote); it.end = it.start + it.quote.length;
 }
 const byId = Object.fromEntries(ITEMS.map(i => [i.id, i]));
-const esc = s => s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const catVars = c => `--c:var(--c-${c});--t:var(--t-${c})`;
 
 // ---------- word diff (LCS over tokens)
@@ -976,8 +999,12 @@ function agreeTpl() { if (!AGR.tpl) { const t = agreeTemplates()[0]; AGR.tpl = t
 const inTpl = it => agreeTpl() === 'all' || tplsOf(it).includes(agreeTpl());
 const shownWho = it => whoOf(it).filter(w => !AGR.hidden.has(w));
 function agreeAgents(lang) { return [...new Set(ITEMS.filter(i => i.lang === lang && inTpl(i)).flatMap(whoOf))] }
+// positions are in the text as it is now, which is what the models read (and what Auto-revise changes)
+const nowText = (lang, p) => { try { return working().texts[lang][p] } catch (err) { return M[lang].paragraphs[p].text } };
 function agreeClusters(lang, p) {
-  const items = ITEMS.filter(i => i.lang === lang && i.p === p && i.start >= 0 && !state.off.has(i.cat) && inTpl(i) && shownWho(i).length)
+  const text = nowText(lang, p);
+  const items = ITEMS.filter(i => i.lang === lang && i.p === p && !state.off.has(i.cat) && inTpl(i) && shownWho(i).length)
+    .map(i => { const at = text.indexOf(i.quote); return { ...i, start: at, end: at + i.quote.length } }).filter(i => i.start >= 0)
     .sort((a, b) => a.start - b.start || b.end - a.end);
   const total = agreeAgents(lang).filter(w => !AGR.hidden.has(w)).length, out = [];
   for (const it of items) {
@@ -1056,9 +1083,9 @@ function keepScore(key, target) {
 async function scoreStructure() {
   const text = shapeText0(), key = textKey(text);
   if (SCORING.key) return;
-  SCORING.key = key; SCORING.err = null; renderShape();
-  try { keepScore(key, await shapeText(text, 'This page')) }
-  catch (e) { SCORING.err = String(e.message || e); SCORING.errKey = key }
+  SCORING.key = key; SCORING.err = null; SCORING.cancelled = false; renderShape();
+  try { keepScore(key, await shapeText(text, 'This page', SCORING)) }
+  catch (e) { if (!SCORING.cancelled) { SCORING.err = String(e.message || e); SCORING.errKey = key } }
   finally { SCORING.key = null; renderShape(); renderStatChips() }
 }
 // The unscored block: why there is no number yet, and the button that gets one.
@@ -1070,6 +1097,7 @@ function scorePrompt() {
     <p>${running ? 'Scoring: a model answers the structural questions three times, then the text is placed against the pool. Usually one to three minutes.'
       : 'Not scored yet. Scoring compares how this text is built (purpose, flow, evidence, voices…) with the human and AI pages in the pool.'}</p>
     <button type="button" class="btn go" data-scoreshape ${running ? 'disabled aria-busy="true"' : ''}>${running ? '<span class="spin" aria-hidden="true"></span>Scoring…' : err ? 'Try again' : 'Score structure'}</button>
+    ${running ? cancelBtn('shape') : ''}
     ${running ? '' : '<span class="muted">Three model calls. The score is kept for this exact text.</span>'}</div>`;
 }
 function shapeBlock() {   // null when the rarity can be shown, else the reason it can't
@@ -1128,6 +1156,29 @@ document.getElementById('shape').addEventListener('click', e => { if (e.target.c
 if (location.protocol.startsWith('http')) fetch('/shape.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { SHAPE = j; renderShape(); renderStatChips() }).catch(() => {});
 
 
+// ---------- jobs you can stop: each request to a model names itself, and Cancel tells the server to stop that name.
+// `owner` is the state object of the feature (AG, AGR, AUTO, STR, SCORING).
+const RUNNING = new Map();             // job id -> owner
+async function askModels(owner, url, body) {
+  const job = 'j-' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+  RUNNING.set(job, owner);
+  try { return await fetch(url, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, job }) }) }
+  finally { RUNNING.delete(job) }
+}
+function cancelJobs(owner) {
+  owner.cancelled = true;
+  for (const [job, o] of RUNNING) if (o === owner) fetch('/api/cancel', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ job }) }).catch(() => {});
+}
+const goOn = owner => { if (owner.cancelled) throw new Error('Cancelled') };
+const cancelBtn = name => `<button type="button" class="btn" data-canceljob="${name}">Cancel</button>`;
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-canceljob]'); if (!b) return;
+  b.disabled = true; b.textContent = 'Stopping…';
+  cancelJobs({ review: AG, agree: AGR, auto: AUTO, structure: STR, shape: SCORING }[b.dataset.canceljob]);
+}, true);
+// closing the page stops what it started: nobody is left to read the answer
+addEventListener('pagehide', () => { for (const job of RUNNING.keys()) navigator.sendBeacon('/api/cancel', new Blob([JSON.stringify({ job })], { type: 'application/json' })) });
+
 // ---------- AUTO: consortium -> agreed fixes -> one batch -> re-measure -> re-score shape -> new version / compare
 // rule: 'strict' by default. The pilot (experiments/pilot, Codex judge) found 'agreed' loses meaning
 // (median 2 of 5) while 'strict' keeps it (4.5); see consensus.py RULES for both definitions.
@@ -1156,9 +1207,9 @@ async function measureText(lang, text) {   // cached: same text, same numbers
   if (!r.ok) throw new Error('metrics ' + r.status);
   const j = (await r.json()).doc; AUTO.cache.set(k, j); return j;
 }
-async function shapeText(text, label) {
+async function shapeText(text, label, owner = AUTO) {
   const k = 's' + text; if (AUTO.cache.has(k)) return AUTO.cache.get(k);
-  const r = await fetch('/api/shape', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, label }) });
+  const r = await askModels(owner, '/api/shape', { text, label });
   const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status);
   AUTO.cache.set(k, j); return j;
 }
@@ -1206,7 +1257,7 @@ function repConflicts(paragraphs, picks) {
 // the self-check does not say it adds or keeps a pattern, and the quote is still in the text.
 // strict adds: at least two models proposed the identical change (same quote, same wording), as in consensus.py.
 function autoPicks(lang, rule = AUTO.rule) {
-  const W = working(), D = decisions(), picks = [], left = { single: 0, contested: 0, noFix: 0, selfCheck: 0, gone: 0, notSame: 0, repeat: 0 };
+  const W = working(), D = decisions(), picks = [], left = { single: 0, contested: 0, noFix: 0, selfCheck: 0, gone: 0, notSame: 0, repeat: 0, ambiguous: 0 };
   const lv = AGR.level; AGR.level = null;
   M[lang].paragraphs.forEach((_, p) => {
     for (const c of agreeClusters(lang, p)) {
@@ -1219,12 +1270,14 @@ function autoPicks(lang, rule = AUTO.rule) {
       if (!clean.length) { left.selfCheck++; continue }
       let here = clean.filter(i => W.texts[lang][p].includes(i.quote));
       if (!here.length) { left.gone++; continue }
+      here = here.filter(i => W.texts[lang][p].split(i.quote).length === 2);   // said twice: the fix could land on the wrong one
+      if (!here.length) { left.ambiguous++; continue }
       if (rule === 'strict') {
         const same = i => new Set(c.items.filter(j => j.fix && j.quote === i.quote && norm(j.fix) === norm(i.fix)).flatMap(shownWho)).size;
         here = here.filter(i => same(i) >= 2);
         if (!here.length) { left.notSame++; continue }
       }
-      const votes = f => c.items.filter(i => i.fix && norm(i.fix) === norm(f)).flatMap(shownWho).length;
+      const votes = f => new Set(c.items.filter(i => i.fix && norm(i.fix) === norm(f)).flatMap(shownWho)).size;
       here.sort((a, b) => votes(b.fix) - votes(a.fix) || b.sev - a.sev);
       picks.push({ ...here[0], votes: votes(here[0].fix) });
     }
@@ -1238,16 +1291,16 @@ async function runAuto() {
   if (AUTO.busy) return;
   const langs = vis(), tpl = agreeTpl() === 'all' ? (AG.templates[0] || {}).id : agreeTpl(), ids = [...(AGR.pick || [])];
   if (ids.length < 2) { AUTO.msg = 'Pick at least two models.'; return renderAutoBar() }
-  AUTO.busy = true; AUTO.steps = []; AUTO.left = null; AUTO.view = 'new'; AGR.tpl = tpl;
+  AUTO.busy = true; AUTO.cancelled = false; AUTO.msg = ''; AUTO.steps = []; AUTO.left = null; AUTO.view = 'new'; AGR.tpl = tpl;
   const fail = (i, e) => { setStep(i, 'fail', String(e.message || e).slice(0, 120)); AUTO.busy = false; renderAutoBar() };
   // 1. review: the same template through every picked model, on the current text
   setStep(0, 'run', `${ids.length} models`);
   const t0 = Date.now(); const tick = setInterval(() => { if (AUTO.steps[0] && AUTO.steps[0].state === 'run') setStep(0, 'run', `${ids.length} models · ${Math.round((Date.now() - t0) / 1000)}s`) }, 1000);
   try {
     for (const lang of langs) {
-      const r = await fetch('/api/consortium', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ doc: DOC, lang, agents: ids, template: tpl, paragraphs: working().texts[lang] }) });
+      const r = await askModels(AUTO, '/api/consortium', { doc: DOC, lang, agents: ids, template: tpl, paragraphs: working().texts[lang] });
       const out = await r.json(); (out.runs || []).forEach(addRun);
+      goOn(AUTO);      // a cancelled run changes nothing, even if some models had answered
       if (!(out.runs || []).length) throw new Error((out.errors || []).map(e => e.agent + ': ' + e.error).join('; ') || 'no runs');
     }
   } catch (e) { clearInterval(tick); return fail(0, e) }
@@ -1278,7 +1331,7 @@ async function runAuto() {
   if (SHAPE && langs.includes('en') && Math.min(joinText(B.before.en).split(/\s+/).length, joinText(B.after.en).split(/\s+/).length) < MIN_SHAPE_WORDS) setStep(4, 'fail', `too short to score (under ${MIN_SHAPE_WORDS} words)`);
   else if (SHAPE && langs.includes('en')) {
     setStep(4, 'run', 'scoring both versions');
-    try { await shapeText(joinText(B.before.en), 'Before'); await shapeText(joinText(B.after.en), 'After'); setStep(4, 'done') }
+    try { await shapeText(joinText(B.before.en), 'Before'); goOn(AUTO); await shapeText(joinText(B.after.en), 'After'); setStep(4, 'done') }
     catch (e) { setStep(4, 'fail', String(e.message || e)) }
   } else setStep(4, 'fail', SHAPE ? 'English only for now' : 'no pool yet: run shape.py rarity');
   AUTO.busy = false; render();
@@ -1307,7 +1360,7 @@ function autoCompareHTML(B) {
       <tr><td>Before</td><td class="n">${Math.round(sa.pct)}</td><td class="n">${rng(sa)}</td></tr><tr><td>After</td><td class="n"><span class="delta ${dir > 0 ? 'good' : dir < 0 ? 'bad' : 'flat'}">${Math.round(sb.pct)}</span></td><td class="n">${rng(sb)}</td></tr></table>
       <p class="shape-note">${dir > 0 ? 'The revision moved the structure toward the rarer, human side.' : dir < 0 ? 'The revision moved the structure toward where AI pages crowd: the fixes smoothed wording but made the shape more common.' : `No clear change: the two versions' scores overlap across ${nPass} scoring passes each. Word-level fixes rarely move structure.`} See the violins in the summary.</p></div>` : '';
   const L = B.left || AUTO.left, nChanged = B.events.length;
-  const left = L ? `<div class="left"><h3>Left for you</h3><p>${nChanged} change${nChanged === 1 ? '' : 's'} applied. Not applied: ${L.single} flagged by one model, ${L.contested} contested, ${L.noFix} with no wording offered, ${L.selfCheck} where the self-check objected${L.notSame ? `, ${L.notSame} where the models agreed on the words but not the rewrite` : ''}${L.gone ? `, ${L.gone} already changed` : ''}${L.repeat ? `, ${L.repeat} would have repeated a phrase another fix introduced` : ''}.</p>
+  const left = L ? `<div class="left"><h3>Left for you</h3><p>${nChanged} change${nChanged === 1 ? '' : 's'} applied. Not applied: ${L.single} flagged by one model, ${L.contested} contested, ${L.noFix} with no wording offered, ${L.selfCheck} where the self-check objected${L.notSame ? `, ${L.notSame} where the models agreed on the words but not the rewrite` : ''}${L.gone ? `, ${L.gone} already changed` : ''}${L.repeat ? `, ${L.repeat} would have repeated a phrase another fix introduced` : ''}${L.ambiguous ? `, ${L.ambiguous} on a phrase the paragraph uses more than once` : ''}.</p>
       <button type="button" data-goagree>Review them in Compare models</button></div>` : `<div class="left"><h3>This batch</h3><p>${nChanged} change${nChanged === 1 ? '' : 's'} applied.</p></div>`;
   const shapeMsg = shape || !SHAPE || !B.before.en ? '' : `<div><h3>Structural rarity (EN)</h3><p class="shape-note">${AUTO.shapeErr ? 'Could not score: ' + esc(AUTO.shapeErr) : 'Scoring both versions…'}</p></div>`;
   return `<div class="acmp">${left}${metric}${shape || shapeMsg}</div>`;
@@ -1324,7 +1377,7 @@ function renderAutoBar() {
   el.innerHTML = `
     ${canRun ? `<div class="row"><span>Reviewers</span>${AG.agents.map(a => `<label><input type="checkbox" data-agp="${a.id}"${AGR.pick && AGR.pick.has(a.id) ? ' checked' : ''}> ${esc(a.label)}</label>`).join('')}
       <label>Template <select data-agt>${tpls.filter(t => t.t !== 'annotations').map(t => `<option value="${t.t}"${t.t === agreeTpl() ? ' selected' : ''}>${esc((AG.templates.find(x => x.id === t.t) || {}).label || t.t)}</option>`).join('')}</select></label>
-      <button type="button" class="btn solid" data-autorun ${AUTO.busy || !AGR.pick || AGR.pick.size < 2 ? 'disabled' : ''}>${AUTO.busy ? '<span class="spin" aria-hidden="true"></span>Revising…' : 'Revise automatically'}</button></div>` : '<div class="row"><span class="msg">Auto-revise needs serve.py and at least two agents.</span></div>'}
+      <button type="button" class="btn solid" data-autorun ${AUTO.busy || !AGR.pick || AGR.pick.size < 2 ? 'disabled' : ''}>${AUTO.busy ? '<span class="spin" aria-hidden="true"></span>Revising…' : 'Revise automatically'}</button>${AUTO.busy ? cancelBtn('auto') : ''}</div>` : '<div class="row"><span class="msg">Auto-revise needs serve.py and at least two agents.</span></div>'}
     <div class="row"><span>Rule</span><select data-autorule aria-label="Rule for applying fixes" ${AUTO.busy ? 'disabled' : ''}>
       <option value="strict"${AUTO.rule === 'strict' ? ' selected' : ''}>Strict: identical rewrites only</option>
       <option value="agreed"${AUTO.rule === 'agreed' ? ' selected' : ''}>Agreed: same words flagged</option></select>
@@ -1350,14 +1403,14 @@ const valTxt = v => String(v).replace(/_/g, ' ');
 async function runDiagnose() {
   if (STR.busy) return;
   const text = joinText(working().texts.en);
-  STR.busy = true; STR.err = ''; renderStructBar();
+  STR.busy = true; STR.cancelled = false; STR.err = ''; renderStructBar();
   const t0 = Date.now(), tick = setInterval(() => { STR.secs = Math.round((Date.now() - t0) / 1000); renderStructBar() }, 1000);
   try {
-    const r = await fetch('/api/diagnose', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }) });
+    const r = await askModels(STR, '/api/diagnose', { text });
     const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status);
     if (STR.data && STR.text !== text) STR.prev = STR.data;   // keep the last diagnosis of a different text to show what resolved
     STR.data = j; STR.text = text; STR.sugg.clear(); STR.preview = null;
-  } catch (e) { STR.err = String(e.message || e) }
+  } catch (e) { STR.err = STR.cancelled ? 'Cancelled.' : String(e.message || e) }
   clearInterval(tick); STR.busy = false; renderStructBar();
 }
 const fkey = f => f.qid + '=' + f.value;
@@ -1365,7 +1418,8 @@ async function suggestFor(k) {
   const f = STR.data.flags.find(x => fkey(x) === k); if (!f) return;
   STR.sugg.set(k, { busy: true }); renderStructBar();
   try {
-    const r = await fetch('/api/structure-suggest', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ paragraphs: working().texts.en, flag: f }) });
+    STR.cancelled = false;
+    const r = await askModels(STR, '/api/structure-suggest', { paragraphs: working().texts.en, flag: f });
     const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status);
     STR.sugg.set(k, { res: j, base: working().texts.en.slice() });
   } catch (e) { STR.sugg.set(k, { err: String(e.message || e) }) }
@@ -1387,7 +1441,7 @@ function flagHTML(f) {
   const alts = f.alternatives.length ? `<p class="ev">Human pages more often: ${f.alternatives.map(a => `${esc(valTxt(a.value))} (${pctTxt(a.human)} of human, ${pctTxt(a.ai)} of AI)`).join('; ')}.</p>` : '';
   const tags = (f.stable ? '' : `<span class="tag" title="The structure reader gave this answer in ${f.votes} of ${f.passes} passes">unsure: ${f.votes} of ${f.passes} passes</span>`)
     + (f.length_linked ? `<span class="tag" title="This choice tracks page length across the pool (r = ${f.length_r}); the AI pages in the pool are about half as long as the human ones">partly length</span>` : '');
-  const sug = S.busy ? '<div class="sug" aria-busy="true"><p class="ev"><span class="spin" aria-hidden="true"></span>Drafting an edit…</p></div>'
+  const sug = S.busy ? '<div class="sug" aria-busy="true"><p class="ev"><span class="spin" aria-hidden="true"></span>Drafting an edit…</p>' + cancelBtn('structure') + '</div>'
     : S.err && !S.res ? `<div class="sug"><p class="ev">${esc(S.err)}</p></div>`
     : S.res ? `<div class="sug"><p>${esc(S.res.plan)}</p>
         ${S.res.edits.map(e => `<div class="ed"><b>¶${e.p}</b>${e.after ? blocksHTML(wordDiff(S.base[e.p - 1] || '', e.after)) : '<del>(remove paragraph)</del>'}</div>`).join('') || '<p class="ev">No paragraph edits proposed.</p>'}
@@ -1414,7 +1468,7 @@ function renderStructBar() {
   const resolved = D && STR.prev ? STR.prev.flags.filter(f => !D.flags.some(g => fkey(g) === fkey(f))) : [];
   el.innerHTML = !can ? '<div class="row"><span class="msg">Check structure needs serve.py.</span></div>' : `
     <div class="row"><span>Diagnosis</span>
-      <button type="button" class="btn solid" data-sdiag ${STR.busy ? 'disabled' : ''}>${STR.busy ? `<span class="spin" aria-hidden="true"></span>Reading the structure… ${STR.secs || 0}s` : D ? 'Diagnose again' : 'Diagnose structure'}</button>
+      <button type="button" class="btn solid" data-sdiag ${STR.busy ? 'disabled' : ''}>${STR.busy ? `<span class="spin" aria-hidden="true"></span>Reading the structure… ${STR.secs || 0}s` : D ? 'Diagnose again' : 'Diagnose structure'}</button>${STR.busy ? cancelBtn('structure') : ''}
       <span class="ev">English only. Reads the page 3 times and compares each answer with ${D ? `${D.n_human} human and ${D.n_ai} AI` : 'the human and AI'} pages in the pool.</span></div>
     ${STR.err ? `<div class="row"><span></span><span class="msg">${esc(STR.err)}</span></div>` : ''}
     ${stale ? '<div class="row"><span></span><span class="msg">The text changed since this diagnosis. Diagnose again to check whether your edits moved these answers.</span></div>' : ''}
@@ -1443,26 +1497,28 @@ function renderAgreeBar() {
     <div class="row"><span>Reviewers</span>${who.map(w => `<button type="button" class="chip" data-agw="${esc(w)}" aria-pressed="${!AGR.hidden.has(w)}">${esc(w)}</button>`).join('') || '<span class="msg">No reviews for this template yet.</span>'}
       <label>Template <select data-agt>${tpls.map(t => `<option value="${t.t}"${t.t === agreeTpl() ? ' selected' : ''}>${esc((AG.templates.find(x => x.id === t.t) || {}).label || t.t)} · ${t.agents} reviewer${t.agents > 1 ? 's' : ''}</option>`).join('')}<option value="all"${agreeTpl() === 'all' ? ' selected' : ''}>All templates</option></select></label></div>
     ${canRun ? `<div class="row"><span>Consortium</span>${AG.agents.map(a => `<label><input type="checkbox" data-agp="${a.id}"${AGR.pick.has(a.id) ? ' checked' : ''}> ${esc(a.label)}</label>`).join('')}
-      <button type="button" class="btn solid" data-agrun ${AGR.busy || AGR.pick.size < 2 || agreeTpl() === 'all' ? 'disabled' : ''}>${AGR.busy ? '<span class="spin" aria-hidden="true"></span>Reviewing…' : `Run ${AGR.pick.size} models on ${V.map(l => l.toUpperCase()).join(' + ')}`}</button>
+      <button type="button" class="btn solid" data-agrun ${AGR.busy || AGR.pick.size < 2 || agreeTpl() === 'all' ? 'disabled' : ''}>${AGR.busy ? '<span class="spin" aria-hidden="true"></span>Reviewing…' : `Run ${AGR.pick.size} models on ${V.map(l => l.toUpperCase()).join(' + ')}`}</button>${AGR.busy ? cancelBtn('agree') : ''}
       <span class="msg${AGR.err ? ' err' : ''}" id="agmsg" aria-live="polite">${esc(AGR.msg)}</span></div>` : ''}`;
 }
 async function runConsortium() {
   if (AGR.busy) return;
   const tpl = agreeTpl(), ids = [...AGR.pick], t0 = Date.now(), parts = [];
-  AGR.busy = true; AGR.err = false; AGR.msg = ''; renderAgreeBar();
+  AGR.busy = true; AGR.err = false; AGR.cancelled = false; AGR.msg = ''; renderAgreeBar();
   const tick = setInterval(() => { const m = document.getElementById('agmsg'); if (m) m.textContent = `${ids.length} models reading… ${Math.round((Date.now() - t0) / 1000)}s` }, 1000);
   for (const lang of vis()) {
     try {
-      const r = await fetch('/api/consortium', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ doc: DOC, lang, agents: ids, template: tpl, paragraphs: working().texts[lang] }) });
+      if (AGR.cancelled) break;
+      const r = await askModels(AGR, '/api/consortium', { doc: DOC, lang, agents: ids, template: tpl, paragraphs: working().texts[lang] });
       const out = await r.json();
+      if (AGR.cancelled) out.errors = [];      // what finished before the cancel is kept
+      if (!out.runs && out.error) throw new Error(out.error);
       (out.runs || []).forEach(addRun);
       parts.push(`${lang.toUpperCase()}: ${(out.runs || []).map(x => `${(AG.agents.find(a => a.id === x.agent) || {}).label || x.agent} ${x.items.length}`).join(', ')}`
         + ((out.errors || []).length ? ` · failed: ${out.errors.map(e => `${e.agent} (${e.error.slice(0, 80)})`).join('; ')}` : ''));
       if ((out.errors || []).length) AGR.err = true;
     } catch (e) { AGR.err = true; parts.push(`${lang.toUpperCase()}: ${e.message || e}`) }
   }
-  clearInterval(tick); AGR.busy = false; AGR.msg = parts.join(' · ') + ` · ${Math.round((Date.now() - t0) / 1000)}s`;
+  clearInterval(tick); AGR.busy = false; AGR.msg = (AGR.cancelled ? 'Cancelled. ' : '') + parts.filter(x => !x.endsWith(': ')).join(' · ') + ` · ${Math.round((Date.now() - t0) / 1000)}s`;
   render();
 }
 
@@ -1475,8 +1531,8 @@ function renderText(lang, p) {
     return was === now ? esc(now) : wordDiff(was, now);
   }
   if (state.mode === 'agree') {
-    const text = M[lang].paragraphs[p].text;
-    return segments(text, 0, text.length, agreeClusters(lang, p), ruleSpans(lang, p));
+    const text = nowText(lang, p);
+    return segments(text, 0, text.length, agreeClusters(lang, p), text === M[lang].paragraphs[p].text ? ruleSpans(lang, p) : liveRules(lang, text));
   }
   const E = editedView(lang, p), D = decisions();
   const text = E ? E.text : M[lang].paragraphs[p].text, rules = E ? liveRules(lang, E.text) : ruleSpans(lang, p);
@@ -1528,15 +1584,47 @@ function stepDiffVersion(id, d) {
   const el = document.querySelector(`#galley [data-id="${g[k].id}"]`); el && el.focus({ preventScroll: true });
   return true;
 }
+// Rendered paragraphs are HTML with marks in it, and a mark may run over a line break. Each line comes back with
+// its tags closed, so it can be wrapped on its own.
+function htmlLines(html) {
+  const out = [], open = []; let cur = '';
+  for (const t of html.match(/<[^>]*>|\n|[^<\n]+/g) || []) {
+    if (t === '\n') {
+      out.push(cur + [...open].reverse().map(x => `</${x.name}>`).join('')); cur = open.map(x => x.tag).join('');
+    } else {
+      if (t[0] === '<') { const m = t.match(/^<(\/?)([a-z]+)/i); if (m) m[1] ? open.pop() : open.push({ name: m[2], tag: t }) }
+      cur += t;
+    }
+  }
+  out.push(cur); return out;
+}
+// Bold, code and links, in the text between tags: tags are set aside first, so nothing is matched inside an attribute.
+function inlineMd(html) {
+  const tags = [];
+  return html.replace(/<[^>]*>/g, t => `\uE000${tags.push(t) - 1}\uE001`)
+    .replace(/`([^`\n]+)`/g, '<code class="md-c">$1</code>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/!?\[([^\[\]\n]+)\]\(((?:https?:|mailto:|\/|#)[^\s()\uE000]*)\)/g, '<span class="md-link" title="$2">$1</span>')
+    .replace(/\uE000(\d+)\uE001/g, (m, k) => tags[k] ?? '');
+}
+const LEAD = '((?:<[^>]*>|\\s)*)';
+const MD_HEAD = new RegExp('^' + LEAD + '#{1,6}\\s+'), MD_BULLET = new RegExp('^' + LEAD + '[-*+]\\s+'), MD_NUM = new RegExp('^' + LEAD + '\\d{1,3}[.)]\\s');
 function fmt(kind, inner) {
-  if (kind === 'heading') inner = inner.replace(/^#+\s*/, '');
-  if (kind === 'list') inner = inner.split('\n').map(l => `<span class="li">${l.replace(/^- /, '• ').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')}</span>`).join('');
-  return inner.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  if (kind === 'code') return `<span class="md-code">${inner}</span>`;
+  if (kind === 'heading' && !inner.includes('\n')) return inlineMd(inner.replace(MD_HEAD, '$1'));
+  const lines = htmlLines(inner), blank = l => !l.replace(/<[^>]*>/g, '').trim();
+  // a wrapped paragraph is one paragraph; line breaks are kept where Markdown gives them a meaning
+  if (lines.length < 2 && kind !== 'list' || !lines.some(l => MD_BULLET.test(l) || MD_NUM.test(l) || MD_HEAD.test(l) || blank(l) || /( {2}|\\)$/.test(l))) return inlineMd(inner);
+  return inlineMd(lines.map(l => blank(l) ? `<span class="md-gap">${l.trim()}</span>`
+    : MD_BULLET.test(l) ? `<span class="li">${l.replace(MD_BULLET, '$1• ')}</span>`
+    : MD_NUM.test(l) ? `<span class="li">${l}</span>`
+    : MD_HEAD.test(l) ? `<span class="pv-h">${l.replace(MD_HEAD, '$1')}</span>` : `<span class="md-line">${l}</span>`).join('\n'));
 }
 function parHTML(lang, p) {
   const pv = state.mode === 'structure' && STR.preview && STR.preview.lang === lang && STR.preview.edits.find(e => e.p - 1 === p);
   if (pv) return blocksHTML(wordDiff(working().texts[lang][p], pv.after));
   if (state.mode === 'structure' && working().texts[lang][p].includes('\n')) return blocksHTML(esc(working().texts[lang][p]));
+  if (M[lang].paragraphs[p].text.trim() && isEdited(lang, p) && !working().texts[lang][p].trim()) return '<span class="gone">You deleted this paragraph.</span>';
   return fmt(M[lang].paragraphs[p].kind, renderText(lang, p));
 }
 // markdown-ish blocks from (diff) HTML whose tags close at every line break: blank line = new block,
@@ -1640,7 +1728,7 @@ function alertLine(it, msg) { const c = document.querySelector('#galley .card .c
 const openHere = (l, p) => { const it = state.open && (byId[state.open] || CL.get(state.open)); return it && it.lang === l && it.p === p }
 const cardFor = id => CL.has(id) && state.mode === 'agree' ? agreeCardHTML(CL.get(id)) : byId[id] ? cardHTML(byId[id]) : '';
 function pfootHTML(l, p) {
-  const E = editedView(l, p); if (!E) return '';
+  const E = isEdited(l, p) && editedView(l, p); if (!E) return '';
   const last = lastLive(l, p);
   const undo = last && last.type === 'edit' && last.source === 'manual' ? ` <button type="button" class="linkbtn" data-pundo="${last.n}">Undo edit</button>` : '';
   const rz = E.resolved.map(r => `<button type="button" class="rz" data-id="${r.id}">✓ ${esc(r.pattern)}</button>`).join('');
@@ -1916,8 +2004,23 @@ function renderEmptyNote() {
   el.hidden = !show; if (!show) return;
   el.innerHTML = `<b>No remarks on this text yet.</b> Ask one model to review it, or <button type="button" data-goagree>compare several models</button>. Measuring, Check structure, Focus and editing already work.<div class="emptyrev">${reviewHTML('empty')}</div>`;
 }
+// Every render replaces the HTML, and with it the element that had the keyboard focus. Remember what it was and put
+// the focus on its successor: the same control, else the open card's first button, else the paragraph.
+function focusSpot(root) {
+  const a = document.activeElement; if (!a || a === root || !root.contains(a)) return null;
+  const at = [...a.attributes].find(x => x.name.startsWith('data-')), par = a.closest('.par');
+  return { sel: a.id ? '#' + CSS.escape(a.id) : at ? `[${at.name}="${CSS.escape(at.value)}"]` : null, par: par && par.id, inCard: !!a.closest('.card') };
+}
+function refocus(root, spot) {
+  if (!spot || root.contains(document.activeElement)) return;
+  const par = spot.par && document.getElementById(spot.par), scope = par || root;
+  const el = (spot.sel && scope.querySelector(spot.sel + ':not(:disabled)')) || (spot.inCard && scope.querySelector('.card .cacts button')) || par || (root.tabIndex >= -1 && root.id === 'focus' ? root : null);
+  if (el) el.focus({ preventScroll: true });
+}
+const keepsFocus = (id, draw) => function () { const el = document.getElementById(id), spot = focusSpot(el); draw(); refocus(el, spot) };
+renderAgreeBar = keepsFocus('agreebar', renderAgreeBar); renderAutoBar = keepsFocus('autobar', renderAutoBar); renderStructBar = keepsFocus('structbar', renderStructBar);
 const _renderGalley = renderGalley;
-renderGalley = function () { _renderGalley(); watchView(); if (typeof renderLint === 'function') renderLint(); if (uiReady) renderAcceptAll() };
+renderGalley = function () { const g = document.getElementById('galley'), spot = G.editing ? null : focusSpot(g); _renderGalley(); refocus(g, spot); watchView(); if (typeof renderLint === 'function') renderLint(); if (uiReady) renderAcceptAll() };
 function flash(el) { if (!el) return; el.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 1200) }
 
 document.addEventListener('click', e => {
@@ -2021,28 +2124,91 @@ const DOC = DATA.doc || 'doc';
 const F = { peek: false, on: false, view: 'page', unit: 'sentence', lang: LANGS[0], p: 0, s: 0, events: [], hot: 0, scroll: false };
 const focusEl = document.getElementById('focus');
 
-// Storage: disk via serve.py when served over http, else this browser. In Tauri: two invoke() calls.
+// Storage: disk via serve.py when served over http, else this browser (a page opened as a file, or from a plain
+// file server). When a save fails, the tab stays with the server: changes wait in a queue, kept in localStorage so
+// a reload does not lose them, and go out in order once it answers again.
 const store = {
   mode: location.protocol.startsWith('http') ? 'disk' : 'browser',
+  queue: [], flushing: null, retry: 0,
+  problem: null,       // null | 'offline' | 'conflict' | 'refused' | 'load' | 'stale'
+  why: '',
   key: () => 'lens.history.' + DOC,
+  waiting: () => 'lens.unsent.' + DOC,
+  remember() {
+    try { this.queue.length ? localStorage.setItem(this.waiting(), JSON.stringify(this.queue)) : localStorage.removeItem(this.waiting()) } catch (e) {}
+  },
+  async history() {
+    const r = await fetch(`/api/history?doc=${encodeURIComponent(DOC)}`, { cache: 'no-store' });
+    if ([404, 405, 501].includes(r.status)) return null;      // a file server, not serve.py
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  },
   async load() {
-    if (this.mode === 'disk') {
-      try { const r = await fetch(`/api/history?doc=${encodeURIComponent(DOC)}`); if (r.ok) return await r.json() } catch (e) {}
-      this.mode = 'browser';
+    for (let k = 0; this.mode === 'disk' && k < 3; k++) {
+      try { const ev = await this.history(); if (ev) return this.rejoin(ev); this.mode = 'browser' }
+      catch (e) { this.why = e.message; await new Promise(ok => setTimeout(ok, 400 * (k + 1))) }
     }
+    if (this.mode === 'disk') { this.problem = 'load'; renderSaveBar(); return [] }
     try { return JSON.parse(localStorage.getItem(this.key())) || [] } catch (e) { return [] }
   },
+  rejoin(ev) {         // changes an earlier visit could not save follow the history on disk, or are offered as a download
+    let q = []; try { q = JSON.parse(localStorage.getItem(this.waiting())) || [] } catch (e) {}
+    q = q.filter(x => !ev.some(e => e.n === x.ev.n && e.t === x.ev.t));
+    if (!q.length) { this.queue = []; this.remember(); return ev }
+    this.queue = q;
+    if (q[0].ev.n !== (ev.length ? ev[ev.length - 1].n : 0) + 1) { this.problem = 'stale'; renderSaveBar(); return ev }
+    setTimeout(() => this.flush().then(ok => { F.saved = ok; renderGalley() }));
+    return [...ev, ...q.map(x => x.ev)];
+  },
   async append(ev, text) {
-    if (this.mode === 'disk') {
-      try {
-        const r = await fetch('/api/history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ doc: DOC, event: ev, text }) });
-        if (r.ok) return true;
-      } catch (e) {}
-      this.mode = 'browser';
+    if (this.mode !== 'disk') { try { localStorage.setItem(this.key(), JSON.stringify(F.events)); return true } catch (e) { return false } }
+    this.queue.push({ ev, text }); this.remember();
+    while (this.flushing) await this.flushing;
+    return this.flush();
+  },
+  flush() {            // one at a time and in order: the server refuses an event that does not follow the last one
+    clearTimeout(this.retry);
+    return this.flushing = this.send().finally(() => { this.flushing = null; renderSaveBar() });
+  },
+  async send() {
+    while (this.queue.length) {
+      const { ev, text } = this.queue[0]; let r = null;
+      try { r = await fetch('/api/history', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ doc: DOC, event: ev, text }) }) } catch (e) { this.why = '' }
+      if (r && r.status === 409) {     // saved already, with the answer lost on the way? then it is not a conflict
+        const have = await this.history().catch(() => null);
+        if (!(have && have.some(e => e.n === ev.n && e.t === ev.t))) { this.problem = 'conflict'; return false }
+      } else if (!r || r.status >= 500) {
+        this.problem = 'offline'; this.retry = setTimeout(() => this.flush().then(ok => { if (ok) { F.saved = true; renderGalley(); renderFocus() } }), 4000);
+        return false;
+      } else if (!r.ok) { this.why = (await r.json().catch(() => ({}))).error || 'HTTP ' + r.status; this.problem = 'refused'; return false }
+      this.queue.shift(); this.remember();
     }
-    try { localStorage.setItem(this.key(), JSON.stringify(F.events)); return true } catch (e) { return false }
+    this.problem = null; return true;
   }
 };
+function renderSaveBar() {
+  const el = document.getElementById('savebar'), k = store.problem, n = store.queue.length, ch = `${n} change${n === 1 ? '' : 's'}`;
+  el.hidden = !k; if (!k) { el.innerHTML = ''; return }
+  const btn = (act, label) => `<button type="button" class="btn" data-save="${act}">${label}</button>`;
+  el.innerHTML = {
+    offline: `<span><b>${ch} not saved.</b> The local server is not answering. They are kept in this browser and saved as soon as it does.</span>${btn('retry', 'Try now')}`,
+    conflict: `<span><b>This text was changed in another tab or program.</b> What you changed here since then is not saved.</span>${btn('mine', 'Download this version')}${btn('theirs', 'Load the saved version')}`,
+    refused: `<span><b>${ch} not saved.</b> The server refused: ${esc(store.why)}</span>${btn('retry', 'Try again')}${btn('mine', 'Download this version')}`,
+    load: `<span><b>Your earlier changes could not be loaded.</b> Editing is off until they are, so nothing is overwritten.</span>${btn('reload', 'Reload')}`,
+    stale: `<span><b>${ch} from an earlier visit could not be added:</b> the text has been changed since.</span>${btn('old', 'Download that version')}${btn('drop', 'Discard')}`,
+  }[k];
+}
+document.getElementById('savebar').addEventListener('click', e => {
+  const b = e.target.closest('[data-save]'); if (!b) return;
+  const drop = () => { store.queue = []; store.remember(); store.problem = null; renderSaveBar() };
+  ({ retry: () => { b.disabled = true; store.flush().then(ok => { F.saved = ok; renderGalley() }) },
+     reload: () => location.reload(),
+     mine: () => downloadText(),
+     theirs: () => { drop(); location.reload() },
+     old: () => { const x = store.queue[store.queue.length - 1]; downloadAs(`${fileSlug(docTitle() || DOC)}-unsaved.${x.ev.lang}.md`, x.text) },
+     drop })[b.dataset.save]();
+});
+addEventListener('online', () => { if (store.problem === 'offline') store.flush() });
 uiReady = true;
 
 function undoneSet() { return new Set(F.events.filter(e => e.type === 'undo').map(e => e.of)) }
@@ -2065,7 +2231,7 @@ function pending(lang, p, W) {
 // sentence offsets; mirrors metrics.split_sentences
 function splitUnits(par, unit) {
   if (unit === 'paragraph' || par.startsWith('#')) return [[0, par.length]];
-  if (par.trimStart().startsWith('- ')) { let pos = 0; return par.split('\n').map(l => { const r = [pos, pos + l.length]; pos += l.length + 1; return r }) }
+  if (/^\s*(?:[-*+]|\d{1,3}[.)])\s/.test(par)) { let pos = 0; return par.split('\n').map(l => { const r = [pos, pos + l.length]; pos += l.length + 1; return r }) }
   const out = [];
   for (const m of par.matchAll(/.+?(?:[.!?…](?=\s|$)|$)/gs)) {
     let a = m.index; const b = a + m[0].length;
@@ -2077,13 +2243,14 @@ function splitUnits(par, unit) {
 function unitsAll(W) {
   const out = [];
   W.texts[F.lang].forEach((t, p) => {
-    if (M[F.lang].paragraphs[p].kind === 'heading' || !t.trim()) return;
+    if (['heading', 'code'].includes(M[F.lang].paragraphs[p].kind) || !t.trim()) return;
     splitUnits(t, F.unit).forEach(([a, b], s) => out.push({ p, s, a, b }));
   });
   return out;
 }
 
 async function record(ev) {
+  if (store.problem === 'load' || store.problem === 'stale') { document.getElementById('savebar').scrollIntoView({ block: 'nearest' }); return }
   const last = F.events[F.events.length - 1];
   ev.n = last ? last.n + 1 : 1; ev.t = new Date().toISOString();
   F.events.push(ev);
@@ -2269,9 +2436,10 @@ function renderFocus() {
         : [['↑ ↓', 'move'], ['← →', 'version'], ['↵', 'save and next'], ['esc', 'leave edit'], ['u', 'undo']]).map(([k, v]) => `<kbd>${k}</kbd><span>${v}</span>`).join('')}</div>` : ''}</span>
       <button type="button" class="btn quiet" data-fclose aria-label="Close focus mode">Close ✕</button>
     </div></div>`;
-  const keepScroll = focusEl.scrollTop;
+  const keepScroll = focusEl.scrollTop, spot = focusSpot(focusEl);
   focusEl.innerHTML = bar + (F.view === 'page' ? renderFocusPage(W) : renderFocusSentence(W));
   focusEl.scrollTop = keepScroll;
+  refocus(focusEl, spot);
   if (F.view === 'page' && F.scroll) {
     const el = focusEl.querySelector('.fblock.on');
     el && el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -2287,7 +2455,7 @@ function openFocus() {
   else { const W = working(); const p = W.texts[F.lang].findIndex((_, i) => pending(F.lang, i, W).length); F.p = Math.max(0, p) }
   F.scroll = true; document.body.classList.add('focusing'); renderFocus(); focusEl.focus();
 }
-function closeFocus() { F.on = false; document.body.classList.remove('focusing'); focusEl.innerHTML = ''; renderGalley() }
+function closeFocus() { F.on = false; document.body.classList.remove('focusing'); focusEl.innerHTML = ''; renderGalley(); document.getElementById('openfocus').focus({ preventScroll: true }) }
 function moveSentence(d) { F.peek = false;
   const U = unitsAll(working()); let k = U.findIndex(u => u.p === F.p && u.s === F.s) + d;
   k = Math.max(0, Math.min(U.length - 1, k)); F.p = U[k].p; F.s = U[k].s; F.hot = 0;
@@ -2412,8 +2580,9 @@ function reviewHTML(where = 'focus') {   // one control for Focus mode and for t
     ${AG.templates.length > 1 ? `<select data-ftpl aria-label="Review template" ${AG.busy ? 'disabled' : ''}>${agentOpt(AG.templates, AG.template)}</select>` : ''}
     ${!main && lensesFor(lens).length ? `<select data-flens aria-label="Professional lens"><option value="">no lens</option>${agentOpt(lensesFor(lens), AG.lens)}</select>` : ''}
     ${lens === 'ru' ? auditBtn : ''}
+    ${AG.busy ? cancelBtn('review') : ''}
     ${failed ? `<a class="linkbtn" href="/models" title="Open Models to test ${esc(label)} and set it up">Set up</a>` : ''}
-    <span class="msg frevmsg${AG.err ? ' err' : ''}" aria-live="polite" title="${esc(AG.msg)}">${esc(AG.msg)}</span></div>`;
+    <span class="msg frevmsg${AG.err ? ' err' : ''}" aria-live="polite" title="${esc(AG.tip || AG.msg)}">${esc(AG.msg)}</span></div>`;
 }
 // the toolbar's Review: one button that runs the chosen model, and a menu with the model, the template and the other jobs
 function mainReviewHTML() {
@@ -2435,25 +2604,29 @@ function mainReviewHTML() {
         ${ready ? '<hr>' : ''}<span class="sub">Other jobs</span>
         <div class="menu">${job('agree', 'Compare models')}${job('auto', 'Auto-revise')}${job('structure', 'Check structure')}</div>
       </div></details></div>
+    ${AG.busy ? cancelBtn('review') : ''}
     ${failed ? `<a class="linkbtn frevsetup" href="/models" title="Open Models to test ${esc(label)} and set it up">Set up</a>` : ''}
-    <span class="msg frevmsg${AG.err ? ' err' : ''}" aria-live="polite" title="${esc(AG.msg)}">${esc(AG.msg)}</span>`;
+    <span class="msg frevmsg${AG.err ? ' err' : ''}" aria-live="polite" title="${esc(AG.tip || AG.msg)}">${esc(AG.msg)}</span>`;
 }
 function renderReviewBar() {
   syncBusy();
   const el = document.getElementById('revbar');
-  if (el) { const was = document.getElementById('revmenu'), open = !!(was && was.open); el.innerHTML = mainReviewHTML(); if (open) document.getElementById('revmenu').open = true }
+  if (el) { const was = document.getElementById('revmenu'), open = !!(was && was.open), spot = focusSpot(el); el.innerHTML = mainReviewHTML(); if (open) document.getElementById('revmenu').open = true;
+    refocus(el, spot && spot.sel && spot.sel.includes('canceljob') && !AG.busy ? { sel: '[data-freview]' } : spot) }
   renderEmptyNote();
 }
 async function runReview() {
   if (AG.busy) return;
   const agent = AG.agents.find(a => a.id === AG.agent) || AG.agents[0], langs = F.on ? [F.lang] : vis();
-  AG.busy = true; AG.err = false; AG.msg = ''; AG.t0 = Date.now(); renderReviewBar(); renderFocus();
+  const byKeyboard = document.activeElement && document.activeElement.matches('[data-freview]');
+  AG.busy = true; AG.err = false; AG.cancelled = false; AG.msg = AG.tip = ''; AG.t0 = Date.now(); renderReviewBar(); renderFocus();
+  if (byKeyboard) { const c = (F.on ? focusEl : document.getElementById('revbar')).querySelector('[data-canceljob]'); c && c.focus({ preventScroll: true }) }
   const tick = setInterval(() => document.querySelectorAll('.frevmsg').forEach(m => { m.textContent = `${Math.round((Date.now() - AG.t0) / 1000)}s` }), 1000);
   try {
     let n = 0, flagged = 0, rejected = 0, secs = 0, firstHit = null;
     for (const lang of langs) {
-      const r = await fetch('/api/review', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ doc: DOC, lang, agent: agent.id, template: AG.template, lens: AG.lens || null, paragraphs: working().texts[lang] }) });
+      goOn(AG);
+      const r = await askModels(AG, '/api/review', { doc: DOC, lang, agent: agent.id, template: AG.template, lens: AG.lens || null, paragraphs: working().texts[lang] });
       const rec = await r.json();
       if (!r.ok) throw new Error(rec.error || r.status);
       addRun(rec);
@@ -2461,10 +2634,11 @@ async function runReview() {
       const W = working(), first = W.texts[lang].findIndex((_, p) => pending(lang, p, W).some(s => sourcesOf(s).some(x => x.run === rec.run)));
       if (first >= 0 && !firstHit) firstHit = { lang, p: first };
     }
-    AG.msg = `${n} remark${n === 1 ? '' : 's'} from ${agent.label}${flagged ? `, ${flagged} flagged by self-check` : ''}${rejected ? `, ${rejected} rejected (bad quote)` : ''} · ${Math.round(secs)}s`;
+    AG.msg = `${n || 'No'} remark${n === 1 ? '' : 's'} · ${Math.round(secs)}s`;   // the bar has room for the count; the rest is in the tooltip
+    AG.tip = `${n || 'No'} remark${n === 1 ? '' : 's'} from ${agent.label}${flagged ? `, ${flagged} flagged by self-check` : ''}${rejected ? `, ${rejected} rejected (bad quote)` : ''} · ${Math.round(secs)}s`;
     if (firstHit && F.on) { F.p = firstHit.p; F.hot = 0; F.scroll = true }
     else if (firstHit) setTimeout(() => flash(document.getElementById(`p-${firstHit.lang}-${firstHit.p}`)), 50);
-  } catch (e) { AG.err = true; AG.msg = String(e.message || e) }
+  } catch (e) { AG.err = !AG.cancelled; AG.msg = AG.cancelled ? 'Cancelled' : String(e.message || e) }
   clearInterval(tick); AG.busy = false;
   render(); renderFocus();
 }
@@ -2484,7 +2658,7 @@ async function runDetect() {
   let D;
   try {
     const r = await fetch('/api/detect', { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text: working().texts[lang], lang }) });
+      body: JSON.stringify({ text: proseOnly(lang), lang }) });
     D = await r.json();
     if (seq !== DETECT_SEQ[lang]) return;
     if (!r.ok) throw new Error(D.error || r.status);
@@ -2624,11 +2798,11 @@ store.load().then(ev => { F.events = Array.isArray(ev) ? ev : []; renderReviewBa
 const $ = id => document.getElementById(id);
 const noServer = () => store.mode !== 'disk';
 const jpost = (url, body) => fetch(url, { method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
-  .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j });
+  .then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || ('HTTP ' + r.status)), { data: j }); return j });
 const fmtWhen = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) };
 function docTitle() { return (META && META.title) || null }
 if (META) {
-  document.title = (META.title || 'Untitled') + ' · Prose Lens';
+  document.title = (META.title || 'Untitled') + ' · Prose Quorum';
   document.querySelector('h1').textContent = META.title || 'Untitled text';
 }
 function setupDocUI() {
@@ -2696,19 +2870,28 @@ const fileSlug = s => (s || 'document').toLowerCase().normalize('NFKD').replace(
 function downloadText() {
   const W = working(), base = fileSlug(docTitle() || DOC), langs = vis();
   langs.forEach((l, k) => setTimeout(() => {
-    const blob = new Blob([joinText(W.texts[l])], { type: 'text/markdown;charset=utf-8' }), a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = `${base}.${l}.md`; document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    downloadAs(`${base}.${l}.md`, joinText(W.texts[l]));
   }, k * 250));
+}
+function downloadAs(name, text) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'text/markdown;charset=utf-8' })); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 $('download').addEventListener('click', downloadText);
 // save to the source file: only after the person has seen the full path
-$('savefile').addEventListener('click', () => { const v = $('view'); if (v) v.open = false; $('savepath').textContent = META.path; $('savemsg').className = 'msg'; $('savemsg').textContent = ''; $('savego').disabled = false; $('savedlg').showModal(); $('savedlg').querySelector('[data-dlgclose]').focus() });
+$('savefile').addEventListener('click', () => { const v = $('view'); if (v) v.open = false; $('savepath').textContent = META.path; $('savemsg').className = 'msg'; $('savemsg').textContent = ''; $('savego').disabled = false; $('savego').textContent = 'Overwrite file'; delete $('savego').dataset.force; $('savedlg').showModal(); $('savedlg').querySelector('[data-dlgclose]').focus() });
 $('savego').addEventListener('click', async () => {
-  const msg = $('savemsg'); $('savego').disabled = true; msg.className = 'msg'; msg.textContent = 'Saving…';
+  const msg = $('savemsg'), go = $('savego'); go.disabled = true; msg.className = 'msg'; msg.textContent = 'Saving…';
   try {
-    const r = await jpost('/api/doc/save', { id: DOC, path: META.path });
-    msg.className = 'msg ok'; msg.textContent = `Saved to ${r.path} · backup: ${r.backup}`;
-  } catch (err) { msg.className = 'msg err'; msg.textContent = 'Not saved: ' + err.message; $('savego').disabled = false }
+    if (store.queue.length && !(await store.flush())) throw new Error('your latest changes are still waiting to be stored. See the notice at the top of the page.');
+    const r = await jpost('/api/doc/save', { id: DOC, path: META.path, force: !!go.dataset.force });
+    msg.className = 'msg ok'; msg.textContent = r.backup ? `Saved to ${r.path} · backup: ${r.backup}` : `Saved to ${r.path}`;
+  } catch (err) {
+    msg.className = 'msg err'; go.disabled = false;
+    if (err.data && err.data.changed) { msg.textContent = `Not saved: ${err.message}. Overwriting replaces what is there now; a backup is kept.`; go.textContent = 'Overwrite anyway'; go.dataset.force = '1' }
+    else msg.textContent = 'Not saved: ' + err.message;
+  }
 });
 </script>

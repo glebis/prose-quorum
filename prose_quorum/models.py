@@ -14,6 +14,7 @@ import subprocess
 import time
 
 from prose_quorum import clipath
+from prose_quorum.files import fresh_path, locked
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent  # the checkout
@@ -29,6 +30,10 @@ CLAUDE = ["claude", "-p", "--output-format", "json", "--tools=", "--strict-mcp-c
           "--disable-slash-commands", "--setting-sources="]
 CODEX = ["codex", "exec", "--skip-git-repo-check", "--ephemeral", "-s", "read-only", "-m"]
 ANTIGRAVITY = ["agy", "acp", "--stdio", "--sandbox", "--disable-telemetry", "--include-default-customizations=false"]
+# A review needs an answer, not tools. `-s read-only` stops Codex from writing, but not from running commands that
+# read any file you can read, and a text under review may contain instructions. Switched off by config keys rather
+# than by newer flags, because an older Codex ignores a key it does not know.
+CODEX_NO_TOOLS = ["-c", "features.shell_tool=false", "-c", "features.unified_exec=false", "-c", 'web_search="disabled"']
 RUNNERS = {
     "claude": {"label": "Claude Code (claude -p)", "bin": "claude", "key": None},
     "claude-acp": {"label": "Claude (ACP)", "bin": "./.acp/node_modules/.bin/claude-agent-acp", "key": None},
@@ -41,7 +46,12 @@ RUNNERS = {
 
 
 def entry(runner, model=None, label=None, cmd=None):
-    """A new agents.json entry for a runner. `model` is the runner's model id; `cmd` only for custom."""
+    """A new agents.json entry for a runner. `model` is the runner's model id; `cmd` only for custom.
+
+    Custom commands are for agents.json itself: the web API and the MCP tools do not pass `cmd`, because a
+    command is a program this machine will run, and neither a web page nor an agent should choose one."""
+    if model is not None and (not isinstance(model, str) or model.startswith("-")):
+        raise ValueError("model is a model id, not an option")
     if runner == "claude":
         e = {"mode": "print", "cmd": CLAUDE + (["--model", model] if model else []), "billing": "subscription",
              "parse": "claude-json"}
@@ -70,13 +80,12 @@ def entry(runner, model=None, label=None, cmd=None):
         e = {"mode": "print", "cmd": PI + [m], "billing": "api", "parse": "pi-json"}
     elif runner == "custom":
         if not cmd:
-            raise ValueError("custom needs cmd (a list)")
+            raise ValueError("a custom command can only be added by editing agents.json")
         e = {"cmd": list(cmd), "billing": "api"}
     else:
         raise ValueError(f"unknown runner {runner!r}; one of {', '.join(RUNNERS)}")
     e["label"] = label or (f"{model} ({runner})" if model else RUNNERS[runner]["label"])
     return e
-
 
 
 def available(runner):
@@ -85,6 +94,15 @@ def available(runner):
         raise ValueError(f"no live model discovery for {runner!r}")
     from prose_quorum.acp import agy_models
     return agy_models(ANTIGRAVITY)
+
+
+def no_tools(cmd):
+    """The command with Codex's own tools off. Done when it runs (acp.agents), so an agents.json written before
+    this, or edited by hand, is covered too."""
+    if Path(cmd[0]).name != "codex" or "exec" not in cmd or any("shell_tool" in c for c in cmd):
+        return cmd
+    at = cmd.index("exec") + 1
+    return cmd[:at] + CODEX_NO_TOOLS + cmd[at:]
 
 
 def runner_of(e):
@@ -142,7 +160,7 @@ def save(cfg, path=None):
     validate(cfg)
     p = Path(path or FILE)
     if p.exists():
-        bak = p.with_name(f"{p.name}.bak-{time.strftime('%Y%m%d-%H%M%S')}")
+        bak = fresh_path(p.parent, p.name + ".bak-{}")
         shutil.copy2(p, bak)
         for old in sorted(p.parent.glob(p.name + ".bak-*"))[:-10]:
             old.unlink()
@@ -185,9 +203,10 @@ def listing(cfg=None):
 
 
 def _mutate(fn, path=None):
-    cfg = load(path)
-    fn(cfg)
-    return save(cfg, path)
+    with locked(path or FILE):           # the page, the MCP tools and the CLI all edit this file
+        cfg = load(path)
+        fn(cfg)
+        return save(cfg, path)
 
 
 def _panel_explicit(cfg):
@@ -282,10 +301,13 @@ def test(id, timeout=120):
             res["cost"] = last[0]["cost_usd"]
     except Exception:  # noqa: BLE001
         pass
-    allt = tests()
-    allt[id] = res
-    STATUS.parent.mkdir(exist_ok=True)
-    STATUS.write_text(json.dumps(allt, indent=2))
+    with locked(STATUS):                 # "Test all" finishes several at once: each must keep the others' results
+        allt = tests()
+        allt[id] = res
+        STATUS.parent.mkdir(exist_ok=True)
+        tmp = STATUS.with_suffix(".tmp")
+        tmp.write_text(json.dumps(allt, indent=2))
+        os.replace(tmp, STATUS)
     return res
 
 

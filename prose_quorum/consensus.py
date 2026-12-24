@@ -11,7 +11,8 @@ Mirrors agreeClusters() / autoPicks() in template.html. If you change the rule h
 Rules (what may be applied without asking):
   agreed  (default; the viewer's Auto rule) at least `min_agree` models flag overlapping words,
           none says keep them, the fix has wording, the self-check does not object, the quote is
-          still in the text. The fix proposed by the most models wins, then the most severe.
+          still in the text and occurs there once (a repeated phrase does not say which one was meant).
+          The fix proposed by the most models wins, then the most severe.
   strict  as agreed, and at least `min_agree` models proposed the identical change (same quote, same
           wording), so applying it gives exactly the text they agreed on.
   loose   one model is enough; still no "keep", wording required, self-check clean.
@@ -46,7 +47,8 @@ def merge_items(runs):
             who = (it.get("source") or {}).get("agent") or r.get("agent")
             key = None if it.get("fix") is None else (it["p"], norm(it["quote"]), norm(it["fix"]))
             if key and key in twins:
-                twins[key]["who"].append(who)
+                if who not in twins[key]["who"]:       # one model proposing a fix twice is still one model
+                    twins[key]["who"].append(who)
                 continue
             it = {**it, "who": [who]}
             out.append(it)
@@ -163,7 +165,7 @@ def pick(cl, paragraphs, rule="agreed", min_agree=2):
     if rule not in RULES:
         raise ValueError(f"unknown rule {rule!r}; choose from {', '.join(RULES)}")
     need = 1 if rule == "loose" else min_agree
-    picks, left = [], {"single": 0, "contested": 0, "noFix": 0, "selfCheck": 0, "gone": 0, "notSame": 0, "repeat": 0}
+    picks, left = [], {"single": 0, "contested": 0, "noFix": 0, "selfCheck": 0, "gone": 0, "notSame": 0, "repeat": 0, "ambiguous": 0}
     for c in cl:
         if c["keep"]:
             left["contested"] += 1
@@ -183,7 +185,11 @@ def pick(cl, paragraphs, rule="agreed", min_agree=2):
         if not here:
             left["gone"] += 1
             continue
-        votes = lambda f: sum(len(i["who"]) for i in c["items"] if i.get("fix") and norm(i["fix"]) == norm(f))
+        here = [i for i in here if paragraphs[c["p"]].count(i["quote"]) == 1]
+        if not here:                       # the phrase occurs twice: the fix could land on the wrong one
+            left["ambiguous"] += 1
+            continue
+        votes = lambda f: len({w for i in c["items"] if i.get("fix") and norm(i["fix"]) == norm(f) for w in i["who"]})
         if rule == "strict":   # identical quote AND wording, so the models would produce the same text
             here = [i for i in here if len(i["who"]) >= min_agree]
             if not here:
